@@ -218,6 +218,17 @@ ServerRequest::addDetector('tablet', function ($request) {
 // \Cake\Database\TypeFactory::build('timestamp')->useLocaleParser();
 // \Cake\Database\TypeFactory::build('datetimefractional')->useLocaleParser();
 // \Cake\Database\TypeFactory::build('timestampfractional')->useLocaleParser();
+
+/*
+ * Composer autoload. index.php, bin/cake.php, and tests/bootstrap.php already
+ * require vendor/autoload.php before this file. require_once is a no-op in
+ * that case. Skip when vendor is not installed (source checkout uses
+ * web/vendor, while ROOT/vendor is the container app layout).
+ */
+$composerAutoload = ROOT . DS . 'vendor' . DS . 'autoload.php';
+if (is_file($composerAutoload)) {
+    require_once $composerAutoload;
+}
 // \Cake\Database\TypeFactory::build('datetimetimezone')->useLocaleParser();
 // \Cake\Database\TypeFactory::build('timestamptimezone')->useLocaleParser();
 
@@ -235,20 +246,3 @@ ServerRequest::addDetector('tablet', function ($request) {
 // and https://unicode-org.github.io/icu/userguide/format_parse/datetime/#datetime-format-syntax
 // \Cake\I18n\Date::setToStringFormat('dd.MM.yyyy');
 // \Cake\I18n\Time::setToStringFormat('dd.MM.yyyy HH:mm');
-define('ROOT', dirname(__DIR__));
-define('APP_DIR', 'app');
-define('WEBROOT_DIR', 'webroot');
-define('APP', ROOT . DS . APP_DIR . DS);
-define('TMP', ROOT . DS . 'tmp' . DS);
-define('LOGS', ROOT . DS . 'logs' . DS);
-define('CACHE', ROOT . DS . 'tmp' . DS . 'cache' . DS);
-define('CAKE_CORE_INCLUDE_PATH', ROOT . DS . 'vendor' . DS . 'cakephp' . DS . 'cakephp' . DS . 'src');
-define('CORE_PATH', CAKE_CORE_INCLUDE_PATH . DS);
-define('WWW_ROOT', ROOT . DS . WEBROOT_DIR . DS);
-
-if (!defined('DS')) {
-    define('DS', DIRECTORY_SEPARATOR);
-}
-
-require ROOT . DS . 'vendor' . DS . 'cakephp' . DS . 'cakephp' . DS . 'src' . DS . 'functions.php';
-require ROOT . DS . 'vendor' . DS . 'autoload.php';

@@ -49,11 +49,18 @@ define('CONFIG', ROOT . DS . 'config' . DS);
 /*
  * File path to the webroot directory.
  *
+ * WEBROOT_DIR must exist before config/app.php is loaded. CakePHP
+ * evaluates that file during bootstrap, and an undefined WEBROOT_DIR
+ * is a fatal error (issue #27).
+ *
  * To derive your webroot from your webserver change this to:
  *
  * `define('WWW_ROOT', rtrim($_SERVER['DOCUMENT_ROOT'], DS) . DS);`
  */
-define('WWW_ROOT', ROOT . DS . 'webroot' . DS);
+if (!defined('WEBROOT_DIR')) {
+    define('WEBROOT_DIR', 'webroot');
+}
+define('WWW_ROOT', ROOT . DS . WEBROOT_DIR . DS);
 
 /*
  * Path to the tests directory.
