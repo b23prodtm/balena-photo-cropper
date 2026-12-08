@@ -13,6 +13,12 @@ variable "REGISTRY_IMAGE" {
   default = "bprtkop"
 }
 
+# Job env can override the default with an empty secret. Never emit docker.io//...
+function "image_owner" {
+  params = []
+  result = REGISTRY_IMAGE != "" ? REGISTRY_IMAGE : "bprtkop"
+}
+
 variable "BAKE_TAG" {
   default = ""
 }
@@ -52,9 +58,9 @@ target "cropper" {
   
   # Multi-tag strategy: latest is multiplatform, platform-tagged versions per arch
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-cropper:latest",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-cropper:${replace(BAKE_TAG, "/", "-")}" : "",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-cropper:${GITHUB_SHA}" : ""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-cropper:latest",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cropper:${replace(BAKE_TAG, "/", "-")}" : "",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cropper:${GITHUB_SHA}" : ""
   ]
   
   # Dynamic dockerfile selection based on BALENA_ARCH
@@ -77,9 +83,9 @@ target "init-web" {
   }
   
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-init-web:latest",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-init-web:${replace(BAKE_TAG, "/", "-")}" : "",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-init-web:${GITHUB_SHA}" : ""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-init-web:latest",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-init-web:${replace(BAKE_TAG, "/", "-")}" : "",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-init-web:${GITHUB_SHA}" : ""
   ]
   
   # Dynamic dockerfile selection based on BALENA_ARCH
@@ -103,9 +109,9 @@ target "web" {
   }
   
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-web:latest",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-web:${replace(BAKE_TAG, "/", "-")}" : "",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-web:${GITHUB_SHA}" : ""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-web:latest",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-web:${replace(BAKE_TAG, "/", "-")}" : "",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-web:${GITHUB_SHA}" : ""
   ]
   
   # Dynamic dockerfile selection based on BALENA_ARCH
@@ -132,9 +138,9 @@ target "nginx" {
   context = "./nginx"
   
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-nginx:latest",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-nginx:${replace(BAKE_TAG, "/", "-")}" : "",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-nginx:${GITHUB_SHA}" : ""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-nginx:latest",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-nginx:${replace(BAKE_TAG, "/", "-")}" : "",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-nginx:${GITHUB_SHA}" : ""
   ]
   
   # Dynamic dockerfile selection based on BALENA_ARCH
@@ -158,9 +164,9 @@ target "mysqldb" {
   context    = "./mysqldb"
 
   tags       = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-mysqldb:latest",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-mysqldb:${replace(BAKE_TAG, "/", "-")}" : "",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-mysqldb:${GITHUB_SHA}" : ""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-mysqldb:latest",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-mysqldb:${replace(BAKE_TAG, "/", "-")}" : "",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-mysqldb:${GITHUB_SHA}" : ""
   ]
   
   # Dynamic dockerfile selection based on BALENA_ARCH
@@ -190,9 +196,9 @@ target "cropper-armhf" {
   platforms = ["linux/arm/v7"]
   dockerfile = "Dockerfile.armhf"
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-cropper:arm32v7",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-cropper:${replace(BAKE_TAG, "/", "-")}-arm32v7":"",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-cropper:${GITHUB_SHA}-arm32v7":""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-cropper:arm32v7",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cropper:${replace(BAKE_TAG, "/", "-")}-arm32v7":"",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cropper:${GITHUB_SHA}-arm32v7":""
   ]
 }
 
@@ -201,9 +207,9 @@ target "web-armhf" {
   platforms = ["linux/arm/v7"]
   dockerfile = "Dockerfile.armhf"
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-web:arm32v7",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-web:${replace(BAKE_TAG, "/", "-")}-arm32v7":"",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-web:${GITHUB_SHA}-arm32v7":""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-web:arm32v7",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-web:${replace(BAKE_TAG, "/", "-")}-arm32v7":"",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-web:${GITHUB_SHA}-arm32v7":""
   ]
   depends_on = ["cropper-armhf"]
 }
@@ -213,9 +219,9 @@ target "nginx-armhf" {
   platforms = ["linux/arm/v7"]
   dockerfile = "Dockerfile.armhf"
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-nginx:arm32v7",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-nginx:${replace(BAKE_TAG, "/", "-")}-arm32v7":"",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-nginx:${GITHUB_SHA}-arm32v7":""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-nginx:arm32v7",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-nginx:${replace(BAKE_TAG, "/", "-")}-arm32v7":"",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-nginx:${GITHUB_SHA}-arm32v7":""
   ]
   depends_on = ["web-armhf"]
 }
@@ -225,9 +231,9 @@ target "mysqldb-armhf" {
   platforms = ["linux/arm/v7"]
   dockerfile = "Dockerfile.armhf"
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-mysqldb:arm32v7",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-mysqldb:${replace(BAKE_TAG, "/", "-")}-arm32v7":"",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-mysqldb:${GITHUB_SHA}-arm32v7":""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-mysqldb:arm32v7",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-mysqldb:${replace(BAKE_TAG, "/", "-")}-arm32v7":"",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-mysqldb:${GITHUB_SHA}-arm32v7":""
   ]
 }
 
@@ -241,9 +247,9 @@ target "cropper-aarch64" {
   platforms = ["linux/arm64"]
   dockerfile = "Dockerfile.aarch64"
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-cropper:arm64v8",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-cropper:${replace(BAKE_TAG, "/", "-")}-arm64v8":"",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-cropper:${GITHUB_SHA}-arm64v8":""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-cropper:arm64v8",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cropper:${replace(BAKE_TAG, "/", "-")}-arm64v8":"",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cropper:${GITHUB_SHA}-arm64v8":""
   ]
 }
 
@@ -252,9 +258,9 @@ target "web-aarch64" {
   platforms = ["linux/arm64"]
   dockerfile = "Dockerfile.aarch64"
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-web:arm64v8",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-web:${replace(BAKE_TAG, "/", "-")}-arm64v8":"",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-web:${GITHUB_SHA}-arm64v8":""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-web:arm64v8",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-web:${replace(BAKE_TAG, "/", "-")}-arm64v8":"",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-web:${GITHUB_SHA}-arm64v8":""
   ]
   depends_on = ["cropper-aarch64"]
 }
@@ -264,9 +270,9 @@ target "nginx-aarch64" {
   platforms = ["linux/arm64"]
   dockerfile = "Dockerfile.aarch64"
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-nginx:arm64v8",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-nginx:${replace(BAKE_TAG, "/", "-")}-arm64v8":"",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-nginx:${GITHUB_SHA}-arm64v8":""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-nginx:arm64v8",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-nginx:${replace(BAKE_TAG, "/", "-")}-arm64v8":"",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-nginx:${GITHUB_SHA}-arm64v8":""
   ]
   depends_on = ["web-aarch64"]
 }
@@ -276,9 +282,9 @@ target "mysqldb-aarch64" {
   platforms = ["linux/arm64"]
   dockerfile = "Dockerfile.aarch64"
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-mysqldb:arm64v8",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-mysqldb:${replace(BAKE_TAG, "/", "-")}-arm64v8":"",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-mysqldb:${GITHUB_SHA}-arm64v8":""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-mysqldb:arm64v8",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-mysqldb:${replace(BAKE_TAG, "/", "-")}-arm64v8":"",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-mysqldb:${GITHUB_SHA}-arm64v8":""
   ]
 }
 
@@ -292,9 +298,9 @@ target "cropper-x86_64" {
   platforms = ["linux/amd64"]
   dockerfile = "Dockerfile.x86_64"
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-cropper:amd64",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-cropper:${replace(BAKE_TAG, "/", "-")}-amd64" : "",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-cropper:${GITHUB_SHA}-amd64" : ""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-cropper:amd64",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cropper:${replace(BAKE_TAG, "/", "-")}-amd64" : "",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cropper:${GITHUB_SHA}-amd64" : ""
   ]
 }
 
@@ -303,9 +309,9 @@ target "web-x86_64" {
   platforms = ["linux/amd64"]
   dockerfile = "Dockerfile.x86_64"
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-web:amd64",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-web:${replace(BAKE_TAG, "/", "-")}-amd64" : "",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-web:${GITHUB_SHA}-amd64" : ""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-web:amd64",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-web:${replace(BAKE_TAG, "/", "-")}-amd64" : "",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-web:${GITHUB_SHA}-amd64" : ""
   ]
   depends_on = ["cropper-x86_64"]
 }
@@ -315,9 +321,9 @@ target "nginx-x86_64" {
   platforms = ["linux/amd64"]
   dockerfile = "Dockerfile.x86_64"
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-nginx:amd64",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-nginx:${replace(BAKE_TAG, "/", "-")}-amd64" : "",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-nginx:${GITHUB_SHA}-amd64" : ""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-nginx:amd64",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-nginx:${replace(BAKE_TAG, "/", "-")}-amd64" : "",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-nginx:${GITHUB_SHA}-amd64" : ""
   ]
   depends_on = ["web-x86_64"]
 }
@@ -327,8 +333,8 @@ target "mysqldb-x86_64" {
   platforms = ["linux/amd64"]
   dockerfile = "Dockerfile.x86_64"
   tags = [
-    "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-mysqldb:amd64",
-    BAKE_TAG != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-mysqldb:${replace(BAKE_TAG, "/", "-")}-amd64" : "",
-    GITHUB_SHA != "" ? "${REGISTRY}/${REGISTRY_IMAGE}/balena-photo-cropper-mysqldb:${GITHUB_SHA}-amd64" : ""
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-mysqldb:amd64",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-mysqldb:${replace(BAKE_TAG, "/", "-")}-amd64" : "",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-mysqldb:${GITHUB_SHA}-amd64" : ""
   ]
 }
