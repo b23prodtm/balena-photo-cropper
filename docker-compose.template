@@ -41,9 +41,9 @@ services:
       - |
         refresh_config() {
           for f in app/config/app.php app/config/paths.php app/config/bootstrap.php; do
-            if [ -f "/var/www/cakephp/$f" ]; then
-              mkdir -p "/var/www/html/$(dirname "$f")"
-              cp -a "/var/www/cakephp/$f" "/var/www/html/$f"
+            if [ -f "/var/www/cakephp/$$f" ]; then
+              mkdir -p "/var/www/html/$$(dirname "$$f")"
+              cp -a "/var/www/cakephp/$$f" "/var/www/html/$$f"
             fi
           done
         }
