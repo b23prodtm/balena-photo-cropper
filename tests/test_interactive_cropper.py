@@ -13,7 +13,9 @@ from pathlib import Path
 class InteractiveCropperTest:
     def __init__(self):
         self.results = []
-        self.interactive_cropper_path = "../tools/interactive_cropper.py"
+        self.interactive_cropper_path = str(
+            Path(__file__).resolve().parents[1] / "tools" / "interactive_cropper.py"
+        )
         
     def log(self, status, message, details=""):
         """Log test result"""
@@ -54,85 +56,27 @@ class InteractiveCropperTest:
             self.log("FAIL", f"Help command failed: {str(e)}")
             return False
     
-    def test_crop_jpeg(self, image_path="test_image.jpg", output_path="test_output.jpg"):
-        """Test cropping a JPEG"""
-        print(f"\n📸 Testing JPEG crop...")
-        
-        if not os.path.exists(image_path):
-            self.log("SKIP", f"Image not found: {image_path}")
-            return False
-        
+    def test_missing_image(self):
+        """Test that an unavailable input is reported without opening a window."""
+        print("\n🖼️ Testing missing input handling...")
+
         try:
-            # Interactive cropper with predefined crop parameters
-            cmd = [
-                "python3", self.interactive_cropper_path,
-                "--input", image_path,
-                "--output", output_path,
-                "--crop", "100,100,300,200",  # x,y,width,height
-                "--no-display"
-            ]
-            
             result = subprocess.run(
-                cmd,
+                ["python3", self.interactive_cropper_path, "missing-image.jpg"],
                 capture_output=True,
                 text=True,
                 timeout=30
             )
-            
-            if result.returncode == 0 and os.path.exists(output_path):
-                file_size = os.path.getsize(output_path)
-                self.log("PASS", "JPEG crop successful",
-                       f"Output: {output_path} ({file_size} bytes)")
+
+            if result.returncode != 0 and "Impossible de charger" in result.stdout:
+                self.log("PASS", "Missing input is reported")
                 return True
             else:
-                self.log("FAIL", "JPEG crop failed",
-                       f"Return code: {result.returncode}\nstderr: {result.stderr[:200]}")
+                self.log("FAIL", "Missing input was not reported",
+                         f"Return code: {result.returncode}\nstdout: {result.stdout[:200]}")
                 return False
-        except subprocess.TimeoutExpired:
-            self.log("FAIL", "JPEG crop timed out (>30s)")
-            return False
         except Exception as e:
-            self.log("FAIL", f"JPEG crop failed: {str(e)}")
-            return False
-    
-    def test_crop_tiff(self, image_path="test_image.tiff", output_path="test_output.tiff"):
-        """Test cropping a TIFF"""
-        print(f"\n📊 Testing TIFF crop...")
-        
-        if not os.path.exists(image_path):
-            self.log("SKIP", f"TIFF not found: {image_path}")
-            return False
-        
-        try:
-            cmd = [
-                "python3", self.interactive_cropper_path,
-                "--input", image_path,
-                "--output", output_path,
-                "--crop", "50,50,400,300",
-                "--no-display"
-            ]
-            
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=30
-            )
-            
-            if result.returncode == 0 and os.path.exists(output_path):
-                file_size = os.path.getsize(output_path)
-                self.log("PASS", "TIFF crop successful",
-                       f"Output: {output_path} ({file_size} bytes)")
-                return True
-            else:
-                self.log("FAIL", "TIFF crop failed",
-                       f"Return code: {result.returncode}")
-                return False
-        except subprocess.TimeoutExpired:
-            self.log("FAIL", "TIFF crop timed out (>30s)")
-            return False
-        except Exception as e:
-            self.log("FAIL", f"TIFF crop failed: {str(e)}")
+            self.log("FAIL", f"Missing input test failed: {str(e)}")
             return False
     
     def test_version(self):
@@ -177,8 +121,7 @@ class InteractiveCropperTest:
             results = {
                 'Help command': self.test_help(),
                 'Version info': self.test_version(),
-                'JPEG crop': self.test_crop_jpeg(),
-                'TIFF crop': self.test_crop_tiff(),
+                'Missing input': self.test_missing_image(),
             }
             
             # Summary

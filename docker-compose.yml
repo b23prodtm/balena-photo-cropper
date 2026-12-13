@@ -6,7 +6,7 @@ services:
   nginx:
     build:
       context: ./nginx
-      dockerfile: Dockerfile.armhf
+      dockerfile: Dockerfile.%%BALENA_ARCH%%
   ### BUILDKIT BEGIN
     secrets:
       - ssl_crt
@@ -33,34 +33,21 @@ services:
   init-web:
     build:
       context: ./web
-      dockerfile: Dockerfile.aarch64
+      dockerfile: Dockerfile.%%BALENA_ARCH%%
     restart: "no"
     command:
       - /bin/sh
       - -c
       - |
-        refresh_config() {
-          for f in app/config/app.php app/config/paths.php app/config/bootstrap.php; do
-            if [ -f "/var/www/cakephp/$$f" ]; then
-              mkdir -p "/var/www/html/$$(dirname "$$f")"
-              cp -a "/var/www/cakephp/$$f" "/var/www/html/$$f"
-            fi
-          done
-        }
-        if [ ! -f /var/www/html/app/webroot/index.php ]; then
-          echo "Initializing CakePHP volume..."
-
-          cp -a /var/www/cakephp/. /var/www/html/
-
-          chown -R www-data:www-data /var/www/html
-
-          echo "CakePHP initialized"
-        else
-          echo "Refreshing CakePHP configuration..."
-          refresh_config
-          chown -R www-data:www-data /var/www/html/app/config || true
-          echo "CakePHP configuration refreshed"
-        fi
+        set -e
+        mkdir -p /var/www/html/app/webroot/uploads /var/www/html/app/tmp /var/www/html/app/logs
+        rsync -a --delete --checksum \
+          --exclude='/tmp/' \
+          --exclude='/logs/' \
+          --exclude='/webroot/uploads/' \
+          /var/www/cakephp/app/ /var/www/html/app/
+        chown -R www-data:www-data /var/www/html/app
+        echo "CakePHP application synchronized"
     volumes:
       - web_data:/var/www/html
     networks:
@@ -68,14 +55,15 @@ services:
   web:
     build:
       context: ./web
-      dockerfile: Dockerfile.armhf
+      dockerfile: Dockerfile.%%BALENA_ARCH%%
   ### BUILDKIT BEGIN
     secrets:
       - mysql_password
       - security_salt
   ### BUILDKIT END
     environment:
-      DEBUG: "true"
+      DEBUG: "${DEBUG:-false}"
+      APP_FULL_BASE_URL: "${APP_FULL_BASE_URL:-}"
       APP_DEFAULT_TIMEZONE: Europe/Paris
       PHP_FPM_PM: ondemand
       PHP_FPM_MAX_CHILDREN: 2
@@ -130,14 +118,14 @@ services:
   mysqldb:
     build:
       context: ./mysqldb
-      dockerfile: Dockerfile.armhf
+      dockerfile: Dockerfile.%%BALENA_ARCH%%
   ### BUILDKIT BEGIN
     secrets:
       - mysql_password
       - mysql_root_password
   ### BUILDKIT END
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     environment:
       MYSQL_DATABASE: cake_db
       MYSQL_USER: cake_user
@@ -152,9 +140,9 @@ services:
   cropper:
     build:
       context: ./cropper
-      dockerfile: Dockerfile.aarch64
+      dockerfile: Dockerfile.%%BALENA_ARCH%%
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     environment:
       HEADLESS_MODE: true
     volumes:

@@ -53,7 +53,7 @@ docker-compose up -d
 ### Step 3: Test Flask API
 
 ```bash
-python3 test_cropper_flask.py http://localhost:5000 tests/images/
+python3 test_cropper_flask.py http://localhost:8080/cropper tests/images/
 
 # Tests:
 # ✅ /process (JPEG)
@@ -64,10 +64,12 @@ python3 test_cropper_flask.py http://localhost:5000 tests/images/
 ### Step 4: Test CakePHP Routes
 
 ```bash
-bash test_cakephp_routes.sh http://localhost
+bash test_cakephp_routes.sh http://localhost:8080
 
 # Tests:
-# ✅ /index
+# ✅ Homepage content
+# ✅ /nginx-health
+# ✅ /health
 # ✅ /cropper
 # ✅ /uploads/add
 # ✅ /uploads/crop
@@ -81,9 +83,10 @@ python3 test_interactive_cropper.py tests/images/
 
 # Tests:
 # ✅ --help
-# ✅ JPEG crop
-# ✅ TIFF crop
+# ✅ Missing-input handling
 ```
+
+The CLI opens an interactive window for cropping, so automated tests cover its help and missing-input handling. Test actual cropping manually in a graphical session.
 
 ### Step 6: Cleanup
 
@@ -129,7 +132,7 @@ POST /process-tiff
 ### Run Test
 
 ```bash
-python3 test_cropper_flask.py http://localhost:5000 tests/images/
+python3 test_cropper_flask.py http://localhost:8080/cropper tests/images/
 ```
 
 ### Expected Output
@@ -242,8 +245,8 @@ Total:   6
 
 ```
 ✅ --help command
-✅ JPEG crop (with predefined coordinates)
-✅ TIFF crop (with predefined coordinates)
+✅ Version/info command (if available)
+✅ Missing-input handling
 ```
 
 ### Run Test
@@ -266,23 +269,19 @@ python3 test_interactive_cropper.py tests/images/
 ✅ [PASS] Help command works
 
 📋 Testing version/info...
-✅ [PASS] Version command works
+⚠️ [SKIP] Version command not available
 
-📸 Testing JPEG crop...
-✅ [PASS] JPEG crop successful
-
-📊 Testing TIFF crop...
-✅ [PASS] TIFF crop successful
+🖼️ Testing missing input...
+✅ [PASS] Missing input is reported
 
 ============================================================
 📊 TEST SUMMARY
 ============================================================
 ✅ PASS Help command
 ✅ PASS Version info
-✅ PASS JPEG crop
-✅ PASS TIFF crop
+✅ PASS Missing input
 
-Total: 4/4 tests passed
+Total: 3/3 tests passed
 
 🎉 CLI tests passed! Ready for Balena Cloud!
 ```
@@ -298,7 +297,7 @@ Total: 4/4 tests passed
 docker-compose logs
 
 # Check ports
-lsof -i :80 :5000 :9000
+lsof -i :8080 :8443 :5000 :3306
 
 # Force restart
 docker-compose down
@@ -309,7 +308,7 @@ docker-compose up -d
 
 ```bash
 # Check Flask is running
-curl http://localhost:5000/
+curl http://localhost:8080/health
 
 # Check logs
 docker-compose logs cropper

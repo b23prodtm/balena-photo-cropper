@@ -146,11 +146,6 @@ target "nginx" {
   # Dynamic dockerfile selection based on BALENA_ARCH
   dockerfile = "Dockerfile.${BALENA_ARCH}"
   
-  secret = [
-    "id=ssl_key,src=.balena/secrets/ssl_key_file",
-    "id=ssl_crt,src=.balena/secrets/ssl_crt_file",
-  ]
-
   output = ["type=registry"]
   
   depends_on = ["init-web"]

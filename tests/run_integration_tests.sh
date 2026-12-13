@@ -10,10 +10,8 @@ set -e
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.yml}"
 TESTS_DIR="$(pwd)/tests"
 IMAGE_DIR="$TESTS_DIR/images"
-BASE_URL="${BASE_URL:-http://127.0.0.1}"
-PORT="${PORT:-8080}"
-CAKE_PORT="${CAKE_PORT:-9000}"
-FLASK_PORT="${FLASK_PORT:-5000}"
+BASE_URL="${BASE_URL:-http://localhost:8080}"
+CROPPER_URL="${CROPPER_URL:-$BASE_URL/cropper}"
 TIMEOUT=90
 
 # Colors
@@ -221,7 +219,8 @@ except Exception as e:
             return 1
         fi
         
-        if curl -f -s -m 1 "$BASE_URL:$FLASK_PORT/health" > /dev/null 2>&1; then
+        if curl -f -s -m 1 "$BASE_URL/nginx-health" > /dev/null 2>&1 &&
+           curl -f -s -m 1 "$BASE_URL/health" > /dev/null 2>&1; then
             log_pass "Services are ready"
             sleep 2
             return 0
@@ -236,8 +235,8 @@ except Exception as e:
 run_flask_tests() {
     log_section "Running Flask API Tests"
     
-    echo "Running: python3 $TESTS_DIR/test_cropper_flask.py $BASE_URL:$FLASK_PORT $IMAGE_DIR"
-    if python3 "$TESTS_DIR/test_cropper_flask.py" "$BASE_URL:$FLASK_PORT" "$IMAGE_DIR" 2>&1; then
+    echo "Running: python3 $TESTS_DIR/test_cropper_flask.py $CROPPER_URL $IMAGE_DIR"
+    if python3 "$TESTS_DIR/test_cropper_flask.py" "$CROPPER_URL" "$IMAGE_DIR" 2>&1; then
         log_pass "Flask tests passed"
         return 0
     else
@@ -251,7 +250,7 @@ run_flask_tests() {
 run_cakephp_tests() {
     log_section "Running CakePHP Web Tests"
     
-    if bash "$TESTS_DIR/test_cakephp_routes.sh" "$BASE_URL:$CAKE_PORT"; then
+    if bash "$TESTS_DIR/test_cakephp_routes.sh" "$BASE_URL"; then
         log_pass "CakePHP tests passed"
         return 0
     else
@@ -265,6 +264,11 @@ run_cli_tests() {
     log_section "Running CLI Tests"
     
     if [ -f "$TESTS_DIR/../tools/interactive_cropper.py" ]; then
+        if ! python3 -c 'import cv2, numpy' >/dev/null 2>&1; then
+            log_info "OpenCV and NumPy are not installed, skipping CLI tests"
+            return 0
+        fi
+
         if python3 "$TESTS_DIR/test_interactive_cropper.py" "$IMAGE_DIR"; then
             log_pass "CLI tests passed"
             return 0

@@ -220,10 +220,9 @@ ServerRequest::addDetector('tablet', function ($request) {
 // \Cake\Database\TypeFactory::build('timestampfractional')->useLocaleParser();
 
 /*
- * Composer autoload. index.php, bin/cake.php, and tests/bootstrap.php already
- * require vendor/autoload.php before this file. require_once is a no-op in
- * that case. Skip when vendor is not installed (source checkout uses
- * web/vendor, while ROOT/vendor is the container app layout).
+ * Composer autoload. The front controller, CLI entry point, and test bootstrap
+ * load the app-local vendor/autoload.php before this file. require_once is a
+ * no-op in that case. Skip when dependencies are not installed.
  */
 $composerAutoload = ROOT . DS . 'vendor' . DS . 'autoload.php';
 if (is_file($composerAutoload)) {

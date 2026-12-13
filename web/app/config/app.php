@@ -60,7 +60,7 @@ return [
         'dir' => 'app',
         'webroot' => defined('WEBROOT_DIR') ? WEBROOT_DIR : 'webroot',
         'wwwRoot' => defined('WWW_ROOT') ? WWW_ROOT : dirname(__DIR__) . DIRECTORY_SEPARATOR . 'webroot' . DIRECTORY_SEPARATOR,
-        'fullBaseUrl' => false,
+        'fullBaseUrl' => env('APP_FULL_BASE_URL', false),
         'imageBaseUrl' => 'img/',
         'jsBaseUrl' => 'js/',
         'cssBaseUrl' => 'css/',
