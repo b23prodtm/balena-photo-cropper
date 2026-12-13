@@ -98,15 +98,19 @@ jobs:
         chmod +x tests/*.sh
         
     - name: Create .balena/secrets directory with GitHub secrets
+      env:
+        SECURITY_SALT_SECRET: ${{ secrets.security_salt }}
+        MYSQL_PASSWORD_SECRET: ${{ secrets.mysql_password }}
+        MYSQL_ROOT_PASSWORD_SECRET: ${{ secrets.mysql_root_password }}
       run: |
         mkdir -p .balena/secrets
         cp certs/server.key .balena/secrets/ssl_key_file
         cp certs/server.crt .balena/secrets/ssl_crt_file
-        SECURITY_SALT="${{ secrets.security_salt }}"
+        SECURITY_SALT="$SECURITY_SALT_SECRET"
         echo "${SECURITY_SALT:-ci_test_security_salt_placeholder}" > .balena/secrets/security_salt_file
         # Use fallback passwords for CI if secrets are not configured
-        MYSQL_PW="${{ secrets.mysql_password }}"
-        MYSQL_ROOT_PW="${{ secrets.mysql_root_password }}"
+        MYSQL_PW="$MYSQL_PASSWORD_SECRET"
+        MYSQL_ROOT_PW="$MYSQL_ROOT_PASSWORD_SECRET"
         echo "${MYSQL_PW:-ci_test_mysql_password}" > .balena/secrets/mysql_password_file
         echo "${MYSQL_ROOT_PW:-ci_test_root_password}" > .balena/secrets/mysql_root_password_file
         chmod 600 .balena/secrets/*
@@ -253,7 +257,6 @@ jobs:
 
     - name: Run integration tests
       id: integration-tests
-      continue-on-error: true
       run: |
         bash tests/run_integration_tests.sh > test_output.log 2>&1
         TEST_EXIT_CODE=$?
