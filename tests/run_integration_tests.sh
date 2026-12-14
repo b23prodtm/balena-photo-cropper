@@ -195,9 +195,12 @@ start_services() {
             return 1
         fi
         
-        if curl -f -s -m 1 "$BASE_URL/nginx-health" > /dev/null 2>&1 &&
-           curl -f -s -m 1 "$BASE_URL/health" > /dev/null 2>&1; then
-            log_pass "Services are ready"
+        local homepage
+        if homepage=$(curl -f -s -m 2 "$BASE_URL/") &&
+           [[ "$homepage" == *"Balena Photo Cropper"* ]] &&
+           curl -f -s -m 2 "$BASE_URL/nginx-health" > /dev/null 2>&1 &&
+           curl -f -s -m 2 "$BASE_URL/health" > /dev/null 2>&1; then
+            log_pass "Homepage and health endpoints are ready"
             sleep 2
             return 0
         fi

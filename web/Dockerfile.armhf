@@ -50,7 +50,6 @@ COPY . .
 
 # Install the CakePHP application's dependencies.
 RUN cd app && composer install --no-dev --optimize-autoloader --no-interaction
-RUN find app -type f -exec sha256sum {} + | sort | sha256sum | cut -d ' ' -f 1 > .app-version
 
 # 2. Fix permissions (FPM runs as www-data)
 RUN mkdir -p tmp && mkdir -p logs && \
