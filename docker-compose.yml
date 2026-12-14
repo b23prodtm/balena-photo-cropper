@@ -47,6 +47,8 @@ services:
           --exclude='/webroot/uploads/' \
           /var/www/cakephp/app/ /var/www/html/app/
         chown -R www-data:www-data /var/www/html/app
+        cp /var/www/cakephp/.app-version /var/www/html/.app-version.tmp
+        mv /var/www/html/.app-version.tmp /var/www/html/.app-version
         echo "CakePHP application synchronized"
     volumes:
       - web_data:/var/www/html
@@ -101,8 +103,8 @@ services:
         /wait-for-it.sh cropper 5000
         /wait-for-it.sh mysqldb 3306
 
-        until [ -f /var/www/html/app/webroot/index.php ]; do
-          echo "Waiting for CakePHP initialization..."
+        until cmp -s /var/www/cakephp/.app-version /var/www/html/.app-version; do
+          echo "Waiting for CakePHP application synchronization..."
           sleep 1
         done
 
