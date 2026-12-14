@@ -21,7 +21,7 @@ SKIPPED=0
 
 log_pass() {
     echo -e "${GREEN}✅ [PASS]${NC} $1"
-    ((PASSED++))
+    PASSED=$((PASSED + 1))
 }
 
 log_fail() {
@@ -29,12 +29,12 @@ log_fail() {
     if [ -n "$2" ]; then
         echo "    Details: $2"
     fi
-    ((FAILED++))
+    FAILED=$((FAILED + 1))
 }
 
 log_skip() {
     echo -e "${YELLOW}⚠️  [SKIP]${NC} $1"
-    ((SKIPPED++))
+    SKIPPED=$((SKIPPED + 1))
 }
 
 log_info() {
@@ -44,28 +44,58 @@ log_info() {
 # Test health check
 test_health() {
     echo -e "\n🔍 Checking web server health..."
-    
-    if curl -f -s -m $TIMEOUT "$BASE_URL/" > /dev/null 2>&1; then
-        log_pass "Web server is running"
+
+    local homepage
+    if homepage=$(curl -f -s -m "$TIMEOUT" "$BASE_URL/") &&
+       [[ "$homepage" == *"Balena Photo Cropper"* ]]; then
+        log_pass "Homepage contains Balena Photo Cropper"
         return 0
     else
-        log_fail "Cannot connect to $BASE_URL"
+        log_fail "Homepage did not contain Balena Photo Cropper"
         log_info "Make sure: docker compose up -d"
+        return 1
+    fi
+}
+
+test_nginx_health() {
+    echo -e "\n🔍 Checking Nginx health..."
+
+    local response
+    if response=$(curl -f -s -m "$TIMEOUT" "$BASE_URL/nginx-health") &&
+       [ "$response" = "ok" ]; then
+        log_pass "/nginx-health returns ok"
+        return 0
+    else
+        log_fail "/nginx-health did not return ok"
+        return 1
+    fi
+}
+
+test_cropper_health() {
+    echo -e "\n🔍 Checking cropper health through Nginx..."
+
+    local response
+    if response=$(curl -f -s -m "$TIMEOUT" "$BASE_URL/health") &&
+       grep -Eq '"status"[[:space:]]*:[[:space:]]*"healthy"' <<< "$response"; then
+        log_pass "/health returns a healthy status"
+        return 0
+    else
+        log_fail "/health did not return a healthy status"
         return 1
     fi
 }
 
 # Test /index route
 test_index() {
-    echo -e "\n🏠 Testing /index route..."
+    echo -e "\n🏠 Testing homepage route..."
     
-    http_code=$(curl -s -o /dev/null -w "%{http_code}" -m $TIMEOUT "$BASE_URL/index")
+    http_code=$(curl -s -o /dev/null -w "%{http_code}" -m "$TIMEOUT" "$BASE_URL/")
     
-    if [ "$http_code" = "200" ] || [ "$http_code" = "301" ] || [ "$http_code" = "302" ]; then
-        log_pass "/index route returns $http_code"
+    if [ "$http_code" = "200" ]; then
+        log_pass "Homepage returns $http_code"
         return 0
     else
-        log_fail "/index route returns $http_code (expected 200/301/302)"
+        log_fail "Homepage returns $http_code (expected 200)"
         return 1
     fi
 }
@@ -159,6 +189,8 @@ main() {
     if ! test_health; then
         exit 1
     fi
+    test_nginx_health
+    test_cropper_health
     
     # Run all tests
     test_index

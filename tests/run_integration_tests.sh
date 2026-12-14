@@ -10,10 +10,8 @@ set -e
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.yml}"
 TESTS_DIR="$(pwd)/tests"
 IMAGE_DIR="$TESTS_DIR/images"
-BASE_URL="${BASE_URL:-http://127.0.0.1}"
-PORT="${PORT:-8080}"
-CAKE_PORT="${CAKE_PORT:-9000}"
-FLASK_PORT="${FLASK_PORT:-5000}"
+BASE_URL="${BASE_URL:-http://localhost:8080}"
+CROPPER_URL="${CROPPER_URL:-$BASE_URL/cropper}"
 TIMEOUT=90
 
 # Colors
@@ -167,44 +165,20 @@ start_services() {
         return 1
     fi
     
-    # Ensure secrets are available for docker-compose by dynamically parsing .balena/balena.yml
-    log_info "Loading secrets from .balena/balena.yml..."
-     if command -v python3 &> /dev/null; then
-        eval "$(python3 -c '
-import os, re
-try:
-    with open(".balena/balena.yml", "r") as f:
-        content = f.read()
-    pairs = re.findall(r"-\s+source:\s*(\S+)\s+dest:\s*(\S+)", content)
-    # Ensure the directory exists
-    os.makedirs(".balena/secrets", exist_ok=True)
-    for source, dest in pairs:
-        src_path = f".balena/secrets/{source}"
-        dest_path = f".balena/secrets/{dest}"
-        val = None
-        # 1. Try reading from source file
-        if os.path.exists(src_path):
-            with open(src_path, "r") as sf:
-                val = sf.read().strip()
-        # 2. Try reading from environment variable
-        if not val:
-            val = os.environ.get(dest)
-        if not val:
-            val = os.environ.get(source.upper())
-            
-        if val:
-            # Write to target file for docker-compose volume mount
-            with open(dest_path, "w") as df:
-                df.write(val + "\n")
-            # Export to shell environment
-            print(f"export {dest}=\\\"{val}\\\"")
-except Exception as e:
-    pass
-')"
-    else
-        export MYSQL_PASSWORD=$(cat .balena/secrets/mysql_password)
-        export MYSQL_ROOT_PASSWORD=$(cat .balena/secrets/mysql_root_password)
-    fi
+    log_info "Checking file-backed Compose secrets..."
+    local secret_file
+    for secret_file in \
+        .balena/secrets/mysql_password_file \
+        .balena/secrets/mysql_root_password_file \
+        .balena/secrets/ssl_key_file \
+        .balena/secrets/ssl_crt_file \
+        .balena/secrets/security_salt_file; do
+        if [ ! -s "$secret_file" ]; then
+            log_fail "Required Compose secret file is missing or empty: $secret_file"
+            return 1
+        fi
+    done
+    log_pass "Required Compose secret files are available"
 
     
     log_info "Starting services (timeout: ${TIMEOUT}s)..."
@@ -221,8 +195,12 @@ except Exception as e:
             return 1
         fi
         
-        if curl -f -s -m 1 "$BASE_URL:$FLASK_PORT/health" > /dev/null 2>&1; then
-            log_pass "Services are ready"
+        local homepage
+        if homepage=$(curl -f -s -m 2 "$BASE_URL/") &&
+           [[ "$homepage" == *"Balena Photo Cropper"* ]] &&
+           curl -f -s -m 2 "$BASE_URL/nginx-health" > /dev/null 2>&1 &&
+           curl -f -s -m 2 "$BASE_URL/health" > /dev/null 2>&1; then
+            log_pass "Homepage and health endpoints are ready"
             sleep 2
             return 0
         fi
@@ -236,8 +214,8 @@ except Exception as e:
 run_flask_tests() {
     log_section "Running Flask API Tests"
     
-    echo "Running: python3 $TESTS_DIR/test_cropper_flask.py $BASE_URL:$FLASK_PORT $IMAGE_DIR"
-    if python3 "$TESTS_DIR/test_cropper_flask.py" "$BASE_URL:$FLASK_PORT" "$IMAGE_DIR" 2>&1; then
+    echo "Running: python3 $TESTS_DIR/test_cropper_flask.py $CROPPER_URL $IMAGE_DIR"
+    if python3 "$TESTS_DIR/test_cropper_flask.py" "$CROPPER_URL" "$IMAGE_DIR" 2>&1; then
         log_pass "Flask tests passed"
         return 0
     else
@@ -251,7 +229,7 @@ run_flask_tests() {
 run_cakephp_tests() {
     log_section "Running CakePHP Web Tests"
     
-    if bash "$TESTS_DIR/test_cakephp_routes.sh" "$BASE_URL:$CAKE_PORT"; then
+    if bash "$TESTS_DIR/test_cakephp_routes.sh" "$BASE_URL"; then
         log_pass "CakePHP tests passed"
         return 0
     else
@@ -265,6 +243,11 @@ run_cli_tests() {
     log_section "Running CLI Tests"
     
     if [ -f "$TESTS_DIR/../tools/interactive_cropper.py" ]; then
+        if ! python3 -c 'import cv2, numpy' >/dev/null 2>&1; then
+            log_info "OpenCV and NumPy are not installed, skipping CLI tests"
+            return 0
+        fi
+
         if python3 "$TESTS_DIR/test_interactive_cropper.py" "$IMAGE_DIR"; then
             log_pass "CLI tests passed"
             return 0

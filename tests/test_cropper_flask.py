@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 class CropperFlaskTest:
-    def __init__(self, base_url="http://localhost:5000", timeout=30):
+    def __init__(self, base_url="http://localhost:8080/cropper", timeout=30):
         self.base_url = base_url
         self.timeout = timeout
         self.results = []
@@ -199,7 +199,7 @@ class CropperFlaskTest:
             os.chdir(original_dir)
 
 if __name__ == "__main__":
-    base_url = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5000"
+    base_url = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080/cropper"
     test_dir = sys.argv[2] if len(sys.argv) > 2 else "."
 
     tester = CropperFlaskTest(base_url)

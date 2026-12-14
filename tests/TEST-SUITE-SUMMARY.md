@@ -6,8 +6,8 @@
 |------|---------|------|--------|
 | `generate_test_images.py` | Create JPEG, PDF, TIFF test images | Python | Run once |
 | `test_cropper_flask.py` | Test Flask API routes (`/process`, `/process-pdf`, `/process-tiff`) | Python | Auto |
-| `test_interactive_cropper.py` | Test CLI tool (`tools/interactive_cropper.py`) | Python | Auto |
-| `test_cakephp_routes.sh` | Test CakePHP routes (`/uploads/*`, `/cropper`, `/index`) | Bash | Auto |
+| `test_interactive_cropper.py` | Test CLI help and missing-input handling | Python | Auto |
+| `test_cakephp_routes.sh` | Test homepage, nginx/cropper health, and CakePHP routes | Bash | Auto |
 | `run_integration_tests.sh` | Run ALL tests + docker-compose orchestration | Bash | Main |
 | `TESTING-GUIDE.md` | Complete testing documentation | Markdown | Reference |
 
@@ -53,8 +53,8 @@ This will:
 ### CLI Tool Tests (3 features)
 ```
 ✅ --help command
-✅ JPEG crop
-✅ TIFF crop
+✅ Version/info command (if available)
+✅ Missing-input handling
 ```
 
 ### Generated Test Images
@@ -158,7 +158,7 @@ docker-compose down && docker-compose up -d
 
 ### Flask API fails
 ```bash
-curl http://localhost:5000/
+curl http://localhost:8080/health
 docker-compose logs cropper
 ```
 

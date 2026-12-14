@@ -39,21 +39,7 @@ services:
       - /bin/sh
       - -c
       - |
-        if [ ! -f /var/www/html/app/webroot/index.php ]; then
-          echo "Initializing CakePHP volume..."
-
-          cp -a /var/www/cakephp/. /var/www/html/
-
-          chown -R www-data:www-data /var/www/html
-
-          echo "CakePHP initialized"
-        else
-          echo "CakePHP already initialized"
-        fi
-    volumes:
-      - web_data:/var/www/html
-    networks:
-      - cakephp-network
+        echo "Application synchronization runs in the PHP-FPM service"
   web:
     build:
       context: ./web
@@ -64,7 +50,8 @@ services:
       - security_salt
   ### BUILDKIT END
     environment:
-      DEBUG: "true"
+      DEBUG: "${DEBUG:-false}"
+      APP_FULL_BASE_URL: "${APP_FULL_BASE_URL:-}"
       APP_DEFAULT_TIMEZONE: Europe/Paris
       PHP_FPM_PM: ondemand
       PHP_FPM_MAX_CHILDREN: 2
@@ -99,13 +86,23 @@ services:
       - /bin/sh
       - -c
       - |
+        set -eu
+        mkdir -p /var/www/html/app/webroot/uploads /var/www/html/app/tmp /var/www/html/app/logs
+        if ! timeout 120 rsync -a --delete --checksum \
+          --exclude='/tmp/' \
+          --exclude='/logs/' \
+          --exclude='/webroot/uploads/' \
+          /var/www/cakephp/app/ /var/www/html/app/; then
+          echo "ERROR: CakePHP application sync failed or timed out" >&2
+          exit 1
+        fi
+        if ! timeout 120 chown -R www-data:www-data /var/www/html/app; then
+          echo "ERROR: Could not set CakePHP application ownership or operation timed out" >&2
+          exit 1
+        fi
+        echo "CakePHP application synchronized from the running web image"
         /wait-for-it.sh cropper 5000
         /wait-for-it.sh mysqldb 3306
-
-        until [ -f /var/www/html/app/webroot/index.php ]; do
-          echo "Waiting for CakePHP initialization..."
-          sleep 1
-        done
 
         exec php-fpm -F
     volumes:
@@ -126,7 +123,7 @@ services:
       - mysql_root_password
   ### BUILDKIT END
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     environment:
       MYSQL_DATABASE: cake_db
       MYSQL_USER: cake_user
@@ -143,7 +140,7 @@ services:
       context: ./cropper
       dockerfile: Dockerfile.%%BALENA_ARCH%%
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     environment:
       HEADLESS_MODE: true
     volumes:

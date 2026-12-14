@@ -28,6 +28,7 @@ RUN apk add --no-cache \
     bash \
     curl \
     netcat-openbsd \
+    rsync \
     imagemagick-dev \
     shadow
 
@@ -47,10 +48,8 @@ WORKDIR /var/www/cakephp
 # Copy application source
 COPY . .
 
-# Install CakePHP dependencies (if composer.json exists)
-RUN if [ -f composer.json ]; then \
-        composer install --no-dev --optimize-autoloader --no-interaction; \
-    fi
+# Install the CakePHP application's dependencies.
+RUN cd app && composer install --no-dev --optimize-autoloader --no-interaction
 
 # 2. Fix permissions (FPM runs as www-data)
 RUN mkdir -p tmp && mkdir -p logs && \
