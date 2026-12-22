@@ -115,37 +115,44 @@ test_cropper() {
     fi
 }
 
-# Test /uploads/add route
-# CsrfProtectionMiddleware is active, so do the real browser flow:
-# GET the form first (sets the CSRF cookie), extract the hidden
-# _csrfToken/_Token fields, then POST them back with the cookie.
-# A bare POST is correctly rejected with 403 and must not pass.
-test_uploads_add() {
-    echo -e "\n➕ Testing /uploads/add route..."
-
-    local cookie_jar form_html hidden_fields
-    cookie_jar=$(mktemp)
-    form_html=$(curl -s -m $TIMEOUT -c "$cookie_jar" "$BASE_URL/uploads/add")
+# CsrfProtectionMiddleware is active, so POST tests must do the real
+# browser flow: GET the /uploads/add form first (sets the CSRF cookie),
+# extract the hidden _csrfToken/_Token fields, then POST them back with
+# the cookie. A bare POST is correctly rejected with 403 and must not pass.
+# Sets CSRF_COOKIE_JAR and the CSRF_POST_DATA array; returns 1 if the
+# form contains no CSRF token.
+fetch_csrf() {
+    CSRF_COOKIE_JAR=$(mktemp)
+    local form_html hidden_fields
+    form_html=$(curl -s -m $TIMEOUT -c "$CSRF_COOKIE_JAR" "$BASE_URL/uploads/add")
     hidden_fields=$(echo "$form_html" | grep -o 'name="\(_csrfToken\|_Token\[[a-z]*\]\)"[^>]*value="[^"]*"' || true)
 
     if ! echo "$hidden_fields" | grep -q '_csrfToken'; then
-        log_fail "/uploads/add form did not contain a CSRF token"
-        rm -f "$cookie_jar"
+        rm -f "$CSRF_COOKIE_JAR"
         return 1
     fi
 
-    local -a post_data=()
-    local field
+    CSRF_POST_DATA=()
+    local field name value
     while IFS= read -r field; do
-        local name value
         name=$(echo "$field" | sed -n 's/.*name="\([^"]*\)".*/\1/p')
         value=$(echo "$field" | sed -n 's/.*value="\([^"]*\)".*/\1/p')
-        post_data+=(--data-urlencode "$name=$value")
+        CSRF_POST_DATA+=(--data-urlencode "$name=$value")
     done <<< "$hidden_fields"
+    return 0
+}
 
-    http_code=$(curl -s -o /dev/null -w "%{http_code}" -m $TIMEOUT -b "$cookie_jar" -X POST "${post_data[@]}" "$BASE_URL/uploads/add")
-    rm -f "$cookie_jar"
-    
+# Test /uploads/add route
+test_uploads_add() {
+    echo -e "\n➕ Testing /uploads/add route..."
+
+    if ! fetch_csrf; then
+        log_fail "/uploads/add form did not contain a CSRF token"
+        return 1
+    fi
+    http_code=$(curl -s -o /dev/null -w "%{http_code}" -m $TIMEOUT -b "$CSRF_COOKIE_JAR" -X POST "${CSRF_POST_DATA[@]}" "$BASE_URL/uploads/add")
+    rm -f "$CSRF_COOKIE_JAR"
+
     if [ "$http_code" = "200" ] || [ "$http_code" = "400" ] || [ "$http_code" = "302" ]; then
         log_pass "/uploads/add route returns $http_code"
         return 0
@@ -158,11 +165,18 @@ test_uploads_add() {
 # Test /uploads/crop route
 test_uploads_crop() {
     echo -e "\n✂️  Testing /uploads/crop route..."
-    
-    http_code=$(curl -s -o /dev/null -w "%{http_code}" -m $TIMEOUT -X POST \
-        -d "id=1&x=0&y=0&width=100&height=100" \
+
+    if ! fetch_csrf; then
+        log_fail "/uploads/add form did not contain a CSRF token"
+        return 1
+    fi
+    http_code=$(curl -s -o /dev/null -w "%{http_code}" -m $TIMEOUT -b "$CSRF_COOKIE_JAR" -X POST \
+        "${CSRF_POST_DATA[@]}" \
+        --data-urlencode "id=1" --data-urlencode "x=0" --data-urlencode "y=0" \
+        --data-urlencode "width=100" --data-urlencode "height=100" \
         "$BASE_URL/uploads/crop")
-    
+    rm -f "$CSRF_COOKIE_JAR"
+
     if [ "$http_code" = "200" ] || [ "$http_code" = "400" ] || [ "$http_code" = "302" ]; then
         log_pass "/uploads/crop route returns $http_code"
         return 0
@@ -175,11 +189,17 @@ test_uploads_crop() {
 # Test /uploads/save-crop route
 test_uploads_save_crop() {
     echo -e "\n💾 Testing /uploads/save-crop route..."
-    
-    http_code=$(curl -s -o /dev/null -w "%{http_code}" -m $TIMEOUT -X POST \
-        -d "id=1" \
+
+    if ! fetch_csrf; then
+        log_fail "/uploads/add form did not contain a CSRF token"
+        return 1
+    fi
+    http_code=$(curl -s -o /dev/null -w "%{http_code}" -m $TIMEOUT -b "$CSRF_COOKIE_JAR" -X POST \
+        "${CSRF_POST_DATA[@]}" \
+        --data-urlencode "id=1" \
         "$BASE_URL/uploads/save-crop")
-    
+    rm -f "$CSRF_COOKIE_JAR"
+
     if [ "$http_code" = "200" ] || [ "$http_code" = "400" ] || [ "$http_code" = "302" ]; then
         log_pass "/uploads/save-crop route returns $http_code"
         return 0
