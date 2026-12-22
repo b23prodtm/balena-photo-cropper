@@ -116,10 +116,35 @@ test_cropper() {
 }
 
 # Test /uploads/add route
+# CsrfProtectionMiddleware is active, so do the real browser flow:
+# GET the form first (sets the CSRF cookie), extract the hidden
+# _csrfToken/_Token fields, then POST them back with the cookie.
+# A bare POST is correctly rejected with 403 and must not pass.
 test_uploads_add() {
     echo -e "\n➕ Testing /uploads/add route..."
-    
-    http_code=$(curl -s -o /dev/null -w "%{http_code}" -m $TIMEOUT -X POST "$BASE_URL/uploads/add")
+
+    local cookie_jar form_html hidden_fields
+    cookie_jar=$(mktemp)
+    form_html=$(curl -s -m $TIMEOUT -c "$cookie_jar" "$BASE_URL/uploads/add")
+    hidden_fields=$(echo "$form_html" | grep -o 'name="\(_csrfToken\|_Token\[[a-z]*\]\)" value="[^"]*"' || true)
+
+    if ! echo "$hidden_fields" | grep -q '_csrfToken'; then
+        log_fail "/uploads/add form did not contain a CSRF token"
+        rm -f "$cookie_jar"
+        return 1
+    fi
+
+    local -a post_data=()
+    local field
+    while IFS= read -r field; do
+        local name value
+        name=$(echo "$field" | sed -n 's/.*name="\([^"]*\)".*/\1/p')
+        value=$(echo "$field" | sed -n 's/.*value="\([^"]*\)".*/\1/p')
+        post_data+=(--data-urlencode "$name=$value")
+    done <<< "$hidden_fields"
+
+    http_code=$(curl -s -o /dev/null -w "%{http_code}" -m $TIMEOUT -b "$cookie_jar" -X POST "${post_data[@]}" "$BASE_URL/uploads/add")
+    rm -f "$cookie_jar"
     
     if [ "$http_code" = "200" ] || [ "$http_code" = "400" ] || [ "$http_code" = "302" ]; then
         log_pass "/uploads/add route returns $http_code"
