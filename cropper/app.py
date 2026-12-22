@@ -141,6 +141,51 @@ def health_check():
     """Health check endpoint"""
     return jsonify({"status": "healthy", "service": "cropper-flask", "version": "1.0.0"}), 200
 
+@app.route('/crop', methods=['POST'])
+def crop_image():
+    """Crop a base64-encoded image to the requested rectangle.
+
+    The CakePHP /uploads/crop action proxies JSON here. Without an
+    image there is nothing to crop: answer 400, like /process does,
+    instead of Flask's default 404 for a missing route.
+    """
+    import base64
+
+    data = request.get_json(silent=True) or {}
+    image_b64 = data.get('image')
+    if not image_b64:
+        return jsonify({"error": "No image provided"}), 400
+
+    try:
+        x = int(data.get('x', 0))
+        y = int(data.get('y', 0))
+        width = int(data.get('width', 0))
+        height = int(data.get('height', 0))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid crop coordinates"}), 400
+    if width <= 0 or height <= 0 or x < 0 or y < 0:
+        return jsonify({"error": "Invalid crop coordinates"}), 400
+
+    try:
+        raw = base64.b64decode(image_b64, validate=True)
+    except Exception:
+        return jsonify({"error": "Invalid image encoding"}), 400
+    img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        return jsonify({"error": "Invalid image or unsupported format"}), 400
+
+    cropped = img[y:y + height, x:x + width]
+    if cropped.size == 0:
+        return jsonify({"error": "Crop rectangle outside image"}), 400
+
+    return jsonify({
+        "status": "success",
+        "width": int(cropped.shape[1]),
+        "height": int(cropped.shape[0]),
+        "image": base64.b64encode(processor.encode_jpeg(cropped)).decode('ascii'),
+    }), 200
+
+
 @app.route('/process', methods=['POST'])
 def process_image():
     """Process image and return JSON result"""

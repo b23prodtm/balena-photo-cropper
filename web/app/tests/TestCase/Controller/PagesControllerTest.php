@@ -42,6 +42,16 @@ class PagesControllerTest extends TestCase
         $this->assertResponseContains('<html>');
     }
 
+    public function testHomeInProduction(): void
+    {
+        Configure::write('debug', false);
+        $this->get('/');
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('<h1>🖼️ Balena Photo Cropper</h1>');
+        $this->assertResponseContains('Scanne, découpe et restaure');
+    }
+
     /**
      * Test that missing template renders 404 page in production
      *
