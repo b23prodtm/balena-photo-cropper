@@ -126,7 +126,7 @@ test_uploads_add() {
     local cookie_jar form_html hidden_fields
     cookie_jar=$(mktemp)
     form_html=$(curl -s -m $TIMEOUT -c "$cookie_jar" "$BASE_URL/uploads/add")
-    hidden_fields=$(echo "$form_html" | grep -o 'name="\(_csrfToken\|_Token\[[a-z]*\]\)" value="[^"]*"' || true)
+    hidden_fields=$(echo "$form_html" | grep -o 'name="\(_csrfToken\|_Token\[[a-z]*\]\)"[^>]*value="[^"]*"' || true)
 
     if ! echo "$hidden_fields" | grep -q '_csrfToken'; then
         log_fail "/uploads/add form did not contain a CSRF token"
