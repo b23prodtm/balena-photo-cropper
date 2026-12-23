@@ -23,7 +23,7 @@ A Raspberry Pi 3 (or higher).
 
 📖 Usage
 
-Once deployed, enable the Public Device URL in your balenaCloud dashboard. Access the provided URL (HTTPS, no extra port) to start uploading your .jpg scans. Direct device ports are `http://<device>:8080` and `https://<device>:8443`. Do not open `https://<device>:8080`: that port is plain HTTP, and the browser reports an SSL record-length error before PHP-FPM is reached. You can also use the interactive tool in the tools/ folder for local manual cropping.
+Once deployed and a device is associated with the fleet, enable the Public Device URL in your balenaCloud dashboard. Access the provided URL (HTTPS, no extra port) to start uploading your .jpg scans; balena tunnels it to port 80 of the device, which `docker-compose.yml` publishes to the nginx service serving the application homepage. Direct device ports are `http://<device>:8080` and `https://<device>:8443`. Do not open `https://<device>:8080`: that port is plain HTTP, and the browser reports an SSL record-length error before PHP-FPM is reached. You can also use the interactive tool in the tools/ folder for local manual cropping.
 
 For production, set `APP_FULL_BASE_URL` to the application's public URL (for example, `https://your-device.balena-devices.com`). `DEBUG` defaults to `false`, and CakePHP validates request hosts against this URL.
 

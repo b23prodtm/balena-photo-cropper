@@ -13,8 +13,9 @@ services:
       context: ./nginx
       dockerfile: Dockerfile.%%BALENA_ARCH%%
     ports:
-    - "8080:80"    # HTTP redirect
-    - "8443:443"    # HTTPS
+    - "80:80"      # Balena public device URL tunnels to device port 80
+    - "8080:80"    # Direct HTTP access
+    - "8443:443"   # Direct HTTPS access
     mem_limit: 64m
     mem_reservation: 32m
     environment:
