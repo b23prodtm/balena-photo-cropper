@@ -78,9 +78,21 @@ update_templates && ln -sf docker-compose.armhf docker-compose.yml
 
 6. **Push to Balena** : `balena push <your_fleet_name>` or `balena_deploy .`
 
+### One-click deploy (deploy button) and fleet environment variables
+
+The deploy button deploys the repository `docker-compose.yml` as-is. That file intentionally contains no docker `secrets:` declarations (the balena compose schema rejects them with "data should NOT have additional properties"); the per-architecture compose files used locally and in CI keep them.
+
+On balenaCloud, set these fleet environment variables (dashboard → fleet → Variables) before the first boot, with your own strong values:
+
+- `MYSQL_PASSWORD` — password of the CakePHP database user (read by both `web` and `mysqldb`)
+- `MYSQL_ROOT_PASSWORD` — MariaDB root password (read by `mysqldb`)
+- `SECURITY_SALT` — CakePHP security salt (read by `web`)
+
+Without them the database init refuses to start. The nginx service generates a self-signed certificate when no secret certificate is provided.
+
 ### When you see the message "data should NOT have additional properties"
 
-That error comes from the unsupported docker `secrets:` declaration in the compose file. Link the target architecture compose file (whose BUILDKIT blocks are filtered out for Balena), e.g. for ARMv7 (armhf): `update_templates && ln -sf docker-compose.armhf docker-compose.yml`
+That error comes from an unsupported docker `secrets:` declaration in the compose file being deployed. For the CLI route, link the target architecture compose file (whose BUILDKIT blocks are filtered out for Balena), e.g. for ARMv7 (armhf): `update_templates && ln -sf docker-compose.armhf docker-compose.yml`
 [Build Time secrets](https://docs.balena.io/learn/more/masterclasses/cli-masterclass#id-8.1-build-time-secrets)
 
 ---

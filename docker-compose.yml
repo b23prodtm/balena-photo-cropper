@@ -1,3 +1,8 @@
+# Balena one-click deploy file: read as-is by balenaCloud, so it must not
+# contain docker `secrets:` declarations (rejected as additional properties).
+# Local/CI runs use docker-compose.<arch> (from docker-compose.template),
+# which keeps the BUILDKIT secrets blocks. On balena, provide MYSQL_PASSWORD,
+# MYSQL_ROOT_PASSWORD and SECURITY_SALT as fleet environment variables.
 # Mandatory for Balena Cloud Services compatibility
 version: '2.1'
 
@@ -7,11 +12,6 @@ services:
     build:
       context: ./nginx
       dockerfile: Dockerfile.%%BALENA_ARCH%%
-  ### BUILDKIT BEGIN
-    secrets:
-      - ssl_crt
-      - ssl_key
-  ### BUILDKIT END
     ports:
     - "8080:80"    # HTTP redirect
     - "8443:443"    # HTTPS
@@ -44,14 +44,9 @@ services:
     build:
       context: ./web
       dockerfile: Dockerfile.%%BALENA_ARCH%%
-  ### BUILDKIT BEGIN
-    secrets:
-      - mysql_password
-      - security_salt
-  ### BUILDKIT END
     environment:
-      DEBUG: "${DEBUG:-false}"
-      APP_FULL_BASE_URL: "${APP_FULL_BASE_URL:-}"
+      DEBUG: "false"
+      APP_FULL_BASE_URL: ""
       APP_DEFAULT_TIMEZONE: Europe/Paris
       PHP_FPM_PM: ondemand
       PHP_FPM_MAX_CHILDREN: 2
@@ -74,6 +69,10 @@ services:
       TIMEOUT: "30"      
       MYSQL_PASSWORD_FILE: /run/secrets/mysql_password
       SECURITY_SALT_FILE: /run/secrets/security_salt
+      # Balena one-click deploy: no docker secrets; set these as fleet
+      # environment variables in balenaCloud (empty defaults, no literal secret).
+      MYSQL_PASSWORD: ""
+      SECURITY_SALT: ""
     mem_limit: 128m
     mem_reservation: 64m
     restart: unless-stopped
@@ -117,11 +116,6 @@ services:
     build:
       context: ./mysqldb
       dockerfile: Dockerfile.%%BALENA_ARCH%%
-  ### BUILDKIT BEGIN
-    secrets:
-      - mysql_password
-      - mysql_root_password
-  ### BUILDKIT END
     ports:
       - "127.0.0.1:3306:3306"
     environment:
@@ -129,6 +123,9 @@ services:
       MYSQL_USER: cake_user
       MYSQL_PASSWORD_FILE: /run/secrets/mysql_password
       MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
+      # Balena one-click deploy: set as fleet environment variables in balenaCloud.
+      MYSQL_PASSWORD: ""
+      MYSQL_ROOT_PASSWORD: ""
     volumes:
       - db_data:/var/lib/mysql
       - db_init:/docker-entrypoint-initdb.d
@@ -171,16 +168,3 @@ volumes:
 networks:
   cakephp-network:
     driver: bridge
-### BUILDKIT BEGIN
-secrets:
-  mysql_password:
-    file: .balena/secrets/mysql_password_file
-  mysql_root_password:
-    file: .balena/secrets/mysql_root_password_file
-  ssl_crt:
-    file: .balena/secrets/ssl_crt_file
-  ssl_key:
-    file: .balena/secrets/ssl_key_file
-  security_salt:
-    file: .balena/secrets/security_salt_file
-### BUILDKIT END
