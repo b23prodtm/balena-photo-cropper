@@ -1,5 +1,8 @@
 # Balena one-click deploy file: read as-is by balenaCloud, so it must not
 # contain docker `secrets:` declarations (rejected as additional properties).
+# No dockerfile: field: balenaCloud resolves Dockerfile.<arch> in each
+# service context (Dockerfile.armv7hf / Dockerfile.aarch64 / Dockerfile.amd64);
+# Dockerfile.armhf/.x86_64 remain for the balena-cloud-apps CLI/CI route.
 # Local/CI runs use docker-compose.<arch> (from docker-compose.template),
 # which keeps the BUILDKIT secrets blocks. On balena, provide MYSQL_PASSWORD,
 # MYSQL_ROOT_PASSWORD and SECURITY_SALT as fleet environment variables.
@@ -11,7 +14,6 @@ services:
   nginx:
     build:
       context: ./nginx
-      dockerfile: Dockerfile.%%BALENA_ARCH%%
     ports:
     - "80:80"      # Balena public device URL tunnels to device port 80
     - "8080:80"    # Direct HTTP access
@@ -34,7 +36,6 @@ services:
   init-web:
     build:
       context: ./web
-      dockerfile: Dockerfile.%%BALENA_ARCH%%
     restart: "no"
     command:
       - /bin/sh
@@ -44,7 +45,6 @@ services:
   web:
     build:
       context: ./web
-      dockerfile: Dockerfile.%%BALENA_ARCH%%
     environment:
       DEBUG: "false"
       APP_FULL_BASE_URL: ""
@@ -116,7 +116,6 @@ services:
   mysqldb:
     build:
       context: ./mysqldb
-      dockerfile: Dockerfile.%%BALENA_ARCH%%
     ports:
       - "127.0.0.1:3306:3306"
     environment:
@@ -136,7 +135,6 @@ services:
   cropper:
     build:
       context: ./cropper
-      dockerfile: Dockerfile.%%BALENA_ARCH%%
     ports:
       - "127.0.0.1:5000:5000"
     environment:
