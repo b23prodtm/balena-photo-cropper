@@ -82,6 +82,8 @@ update_templates && ln -sf docker-compose.armhf docker-compose.yml
 
 The deploy button deploys the repository `docker-compose.yml` as-is. That file intentionally contains no docker `secrets:` declarations (the balena compose schema rejects them with "data should NOT have additional properties"); the per-architecture compose files used locally and in CI keep them.
 
+There is intentionally no `.balena/balena.yml` build-secrets declaration: the one-click builder reads it as-is and fails with "A build secret file was referenced but not found" because the `.balena/secrets/*_file` files are gitignored and absent from the repository. The local secret files above remain used by the per-architecture compose files and `docker-bake.hcl` (local/CI route); on balenaCloud, secrets come from fleet environment variables instead.
+
 On balenaCloud, set these fleet environment variables (dashboard → fleet → Variables) before the first boot, with your own strong values:
 
 - `MYSQL_PASSWORD` — password of the CakePHP database user (read by both `web` and `mysqldb`)

@@ -1,4 +1,8 @@
 # syntax=docker/dockerfile:1
+# Balena one-click note: BUILDKIT secret-mount lines removed, balenaCloud
+# reads Dockerfile.aarch64 as-is without build secrets; secrets come
+# from fleet variables. update_templates regenerates this file from
+# Dockerfile.template and would reintroduce the mounts: strip again.
 ARG MYSQLDB_HUB
 ARG MYSQLDB_TAG
 FROM ${MYSQLDB_HUB:-linuxserver/mariadb}:${MYSQLDB_TAG:-arm64v8-10.6.13}
@@ -19,8 +23,6 @@ ENV MYSQL_BIND_ADDRESS=${MYSQL_BIND_ADDRESS:-0.0.0.0}
 COPY . .
 RUN \
 ### BUILDKIT BEGIN
-    --mount=type=secret,id=mysql_password,target=/run/secrets/mysql_password \
-    --mount=type=secret,id=mysql_root_password,target=/run/secrets/mysql_root_password \
     ### BUILDKIT END
     if [ -f /run/secrets/mysql_password ]; then \
         export MYSQL_PASSWORD_FILE=$(cat /run/secrets/mysql_password); \
