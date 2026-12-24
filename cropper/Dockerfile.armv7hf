@@ -1,0 +1,30 @@
+# Balena one-click copy of Dockerfile.armhf (balena arch name: armv7hf),
+# BUILDKIT secret-mount lines removed: balenaCloud reads this file as-is
+# without the balena-cloud-apps filter; secrets come from fleet variables.
+FROM alpine:3.19
+
+RUN apk add --no-cache \
+    python3 \
+    py3-pip \
+    py3-opencv \
+    py3-numpy \
+    py3-pillow \
+    ffmpeg
+
+WORKDIR /app
+
+COPY requirements.txt .
+
+RUN pip install --break-system-packages --no-cache-dir -r requirements.txt
+
+COPY . .
+
+RUN chmod +x app.py && mkdir -p uploads tmp && \
+   python3 -c "import cv2, numpy, pypdfium2; from PIL import Image; print('OpenCV OK:', cv2.__version__); print('All deps OK')"
+
+EXPOSE 5000
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+    CMD python3 -c "import cv2, numpy, pypdfium2; from PIL import Image; print('OpenCV OK:', cv2.__version__); print('All deps OK')"
+
+CMD ["python3", "app.py"]

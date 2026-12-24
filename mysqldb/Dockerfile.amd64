@@ -1,0 +1,62 @@
+# syntax=docker/dockerfile:1
+# Balena one-click copy of Dockerfile.x86_64 (balena arch name: amd64),
+# BUILDKIT secret-mount lines removed: balenaCloud reads this file as-is
+# without the balena-cloud-apps filter; secrets come from fleet variables.
+ARG MYSQLDB_HUB
+ARG MYSQLDB_TAG
+FROM ${MYSQLDB_HUB:-linuxserver/mariadb}:${MYSQLDB_TAG:-amd64-10.6.13}
+
+ARG PUID
+ENV PUID=${PUID:-0}
+ARG PGID
+ENV PGID=${PGID:-0}
+ARG MYSQL_HOST
+ENV MYSQL_HOST=${MYSQL_HOST:-'localhost'}
+ARG TZ
+ENV TZ=${TZ:-'Europe/Paris'}
+ARG MYSQL_BIND_ADDRESS
+ENV MYSQL_BIND_ADDRESS=${MYSQL_BIND_ADDRESS:-0.0.0.0}
+
+# These are now expected at RUNTIME only — no ARG, no default values baked in
+# They must be provided via: docker buildx build --secret id=mytoken,src=.balena/secrets/secret_mytoken
+COPY . .
+RUN \
+    if [ -f /run/secrets/mysql_password ]; then \
+        export MYSQL_PASSWORD_FILE=$(cat /run/secrets/mysql_password); \
+        echo "Secret file loaded"; \
+    fi; \
+    if [ -f /run/secrets/mysql_root_password ]; then \
+        export MYSQL_ROOT_PASSWORD_FILE=$(cat /run/secrets/mysql_root_password); \
+        echo "Secret file loaded"; \
+    fi
+
+COPY conf.d/my.cnf /etc/my.cnf.d/my.cnf
+RUN sed -i.bind "/bind-address/s/=.*$/= ${MYSQL_BIND_ADDRESS}/" /etc/my.cnf.d/my.cnf
+RUN sed -i.user "/user/s/=.*$/= ${USER}/" /etc/my.cnf.d/my.cnf
+
+RUN apk update \
+    && apk upgrade \
+    && apk add \
+      build-base \
+      expect \
+      xz \
+    mariadb-client \
+    && apk del build-base \
+    && rm -rf /var/cache/apk/*
+
+COPY mysql_secure_shell /usr/local/bin/mysql_secure_shell
+RUN chmod 755 /usr/local/bin/mysql_secure_shell
+COPY verify-secrets.sh /usr/local/bin/verify-secrets.sh
+RUN chmod 755 /usr/local/bin/verify-secrets.sh
+
+# This script runs ONCE at first container start, using runtime env vars
+COPY init-db.sh /docker-entrypoint-initdb.d/init-db.sh
+RUN chmod 755 /docker-entrypoint-initdb.d/init-db.sh
+
+# Splash screen ;)
+RUN cat mariadb.ans
+
+VOLUME /var/run/mysqld
+
+# Keep upstream entrypoint behavior, but verify runtime secret wiring first.
+ENTRYPOINT ["/bin/sh", "-lc", "/usr/local/bin/verify-secrets.sh mysqldb; exec /init"]
