@@ -1,3 +1,7 @@
+# Balena one-click note: BUILDKIT secret-mount lines removed, balenaCloud
+# reads Dockerfile.aarch64 as-is without build secrets; secrets come
+# from fleet variables. update_templates regenerates this file from
+# Dockerfile.template and would reintroduce the mounts: strip again.
 FROM php:8.4-fpm-alpine
 
 # Install dependencies for MariaDB, GD, etc.
@@ -66,8 +70,6 @@ RUN mkdir -p tmp && mkdir -p logs && \
 
 RUN \
 ### BUILDKIT BEGIN
-    --mount=type=secret,id=security_salt,target=/run/secrets/security_salt \
-    --mount=type=secret,id=mysql_password,target=/run/secrets/mysql_password \
     ### BUILDKIT END
  if [ -f /run/secrets/security_salt ]; then \
         export SECURITY_SALT=$(cat /run/secrets/security_salt); \
