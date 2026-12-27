@@ -44,15 +44,114 @@ tools/launcher.command tests/images/test_image.jpg --output result.jpg
 tools/launcher.bat tests/images/test_image.jpg --output result.jpg
 ```
 
-## 🔐 `.balena/secrets` setup (Linux/macOS)
+## 🔐 balenaCloud secrets: dashboard variables (runtime)
 
-Create the secrets directory and one file per secret (values are examples — use your own strong passwords):
+On balenaCloud, runtime secrets are **dashboard variables**, never files and
+never values committed to this repository. The balena compose format (a
+subset of Compose 2.4) does not support `secrets:`, `env_file` or variable
+substitution, and there is no `/run/secrets` on a balena device. That is why
+the root `docker-compose.yml` — read as-is by the deploy button — declares
+only empty defaults (`MYSQL_PASSWORD: ""`, `MYSQL_ROOT_PASSWORD: ""`,
+`SECURITY_SALT: ""`), no `*_FILE` path and no placeholder: the dashboard
+values override those defaults and are exposed to the containers as
+environment variables.
+
+Set these variables **before the first boot** of a device (fleet dashboard →
+*Variables*, or the device's *Variables*), with your own strong values:
+
+| Variable | Needed by | Suggested scope |
+|---|---|---|
+| `MYSQL_PASSWORD` | `web` and `mysqldb` | All services (same value on both) |
+| `MYSQL_ROOT_PASSWORD` | `mysqldb` | `mysqldb` service |
+| `SECURITY_SALT` | `web` | `web` service |
+| `APP_FULL_BASE_URL` | `web` (not a secret) | `web` service, production public URL |
+
+Scopes and priority: a variable can be defined for the whole fleet or for a
+single device, and for all services or one specific service. When several
+definitions exist, the most specific wins, in this order:
+
+1. device, specific service
+2. device, all services
+3. fleet, specific service
+4. fleet, all services
+
+Define fleet variables before associating a device (or device variables
+before it first boots): MariaDB initializes its users from
+`MYSQL_PASSWORD` / `MYSQL_ROOT_PASSWORD` on first boot, so without them the
+database init refuses to start, and changing them later does not update the
+passwords already stored in the `db_data` volume — rotate them in the
+database as well, or reinitialize the volume. Treat `SECURITY_SALT` as
+stable once set.
+
+There is no balena secret file for the nginx certificate: nginx generates a
+self-signed certificate for direct `https://<device>:8443` access, while the
+balena public device URL terminates HTTPS and tunnels to port 80. A custom
+certificate file is a local/CI option only (see below).
+
+## 🚀 Deployment in Balena Cloud Fleets
+
+### One-click deploy (deploy button)
+
+1. Click the **balena deploy button** at the top of this README and create
+   (or select) the fleet.
+2. Set the dashboard variables above on the fleet, before associating a
+   device / before its first boot.
+3. Associate the device, wait for the release to run, then enable the
+   Public Device URL in the dashboard.
+
+The deploy button deploys the repository `docker-compose.yml` as-is. That
+file intentionally contains no docker `secrets:` declarations (the balena
+compose schema rejects them with "data should NOT have additional
+properties") and no `*_FILE` environment variables pointing at secret files
+that balenaCloud does not provide.
+
+There is intentionally no `.balena/balena.yml` build-secrets declaration:
+the one-click builder reads it as-is and fails with "A build secret file was
+referenced but not found" because the `.balena/secrets/*_file` files are
+gitignored and absent from the repository.
+
+### balena CLI route
+
+1. **Clone via SSH**: `git clone git@github.com:b23prodtm/balena-photo-cropper.git`
+2. **Install balena CLI**: `sudo npm -g install balena-cli`
+3. **Login to balenaCloud**: `balena login`
+4. **Install project dependencies:** `npm install`
+5. **Update Balena templates and link the compose file for your target architecture:**
+
+```bash
+update_templates && ln -sf docker-compose.armhf docker-compose.yml
+```
+
+> Replace `armhf` with the architecture you deploy to: `armhf`, `aarch64`, or `x86_64`.
+
+6. **Set the dashboard variables** above on the fleet, before the device's
+   first boot — runtime secrets on balenaCloud come from those variables,
+   whichever route pushed the release.
+7. **Push to Balena**: `balena push <your_fleet_name>` or `balena_deploy .`
+
+### When you see the message "data should NOT have additional properties"
+
+That error comes from an unsupported docker `secrets:` declaration in the compose file being deployed. For the CLI route, link the target architecture compose file (whose BUILDKIT blocks are filtered out for Balena), e.g. for ARMv7 (armhf): `update_templates && ln -sf docker-compose.armhf docker-compose.yml`
+[Build Time secrets](https://docs.balena.io/learn/more/masterclasses/cli-masterclass#id-8.1-build-time-secrets)
+
+## 🧪 Local / CI only: `.balena/secrets` secret files (BuildKit)
+
+> **Not for balenaCloud runtime.** These files are used only by local
+> `docker compose` runs and by CI (`docker-bake.hcl`, GitHub Actions
+> secrets materialized as files), through the `### BUILDKIT BEGIN/END`
+> blocks of `docker-compose.template` / `docker-compose.<arch>`. The
+> template filtering keeps those blocks for local/CI and removes them for
+> balena; the one-click deploy never sees these files. On balenaCloud, use
+> the dashboard variables above instead.
+
+Create the secrets directory and generate one file per secret (generated
+values are written straight to the files, not printed):
 
 ```bash
 mkdir -p .balena/secrets
-printf '%s' 'aStrongRootPassword123!' > .balena/secrets/mysql_root_password_file
-printf '%s' 'anotherStrongPassword123!' > .balena/secrets/mysql_password_file
-printf '%s' 'a-long-random-security-salt' > .balena/secrets/security_salt_file
+openssl rand -base64 32 > .balena/secrets/mysql_root_password_file
+openssl rand -base64 32 > .balena/secrets/mysql_password_file
+openssl rand -hex 32 > .balena/secrets/security_salt_file
 chmod 600 .balena/secrets/mysql_root_password_file .balena/secrets/mysql_password_file .balena/secrets/security_salt_file
 ```
 
@@ -67,42 +166,8 @@ openssl req -x509 -newkey rsa:4096 \
 chmod 600 .balena/secrets/ssl_key_file .balena/secrets/ssl_crt_file
 ```
 
-> Do not commit `.balena/secrets/*` to git (already covered by `.gitignore`).
-
-## 🚀 Deployment in Balena Cloud Fleets
-
-1. **Clone via SSH** : `git clone git@github.com:votre-utilisateur/balena-photo-cropper.git`
-2. **Install balena CLI** : `sudo npm -g install balena-cli`
-3. **Login to balenaCloud** : `balena login`
-4. **Install project dependencies:** `npm install`
-5. **Update Balena templates and link the compose file for your target architecture:**
-
-```bash
-update_templates && ln -sf docker-compose.armhf docker-compose.yml
-```
-
-> Replace `armhf` with the architecture you deploy to: `armhf`, `aarch64`, or `x86_64`.
-
-6. **Push to Balena** : `balena push <your_fleet_name>` or `balena_deploy .`
-
-### One-click deploy (deploy button) and fleet environment variables
-
-The deploy button deploys the repository `docker-compose.yml` as-is. That file intentionally contains no docker `secrets:` declarations (the balena compose schema rejects them with "data should NOT have additional properties"); the per-architecture compose files used locally and in CI keep them.
-
-There is intentionally no `.balena/balena.yml` build-secrets declaration: the one-click builder reads it as-is and fails with "A build secret file was referenced but not found" because the `.balena/secrets/*_file` files are gitignored and absent from the repository. The local secret files above remain used by the per-architecture compose files and `docker-bake.hcl` (local/CI route); on balenaCloud, secrets come from fleet environment variables instead.
-
-On balenaCloud, set these fleet environment variables (dashboard → fleet → Variables) before the first boot, with your own strong values:
-
-- `MYSQL_PASSWORD` — password of the CakePHP database user (read by both `web` and `mysqldb`)
-- `MYSQL_ROOT_PASSWORD` — MariaDB root password (read by `mysqldb`)
-- `SECURITY_SALT` — CakePHP security salt (read by `web`)
-
-Without them the database init refuses to start. The nginx service generates a self-signed certificate when no secret certificate is provided.
-
-### When you see the message "data should NOT have additional properties"
-
-That error comes from an unsupported docker `secrets:` declaration in the compose file being deployed. For the CLI route, link the target architecture compose file (whose BUILDKIT blocks are filtered out for Balena), e.g. for ARMv7 (armhf): `update_templates && ln -sf docker-compose.armhf docker-compose.yml`
-[Build Time secrets](https://docs.balena.io/learn/more/masterclasses/cli-masterclass#id-8.1-build-time-secrets)
+> Do not commit `.balena/secrets/*` to git (already covered by `.gitignore`),
+> and do not print their contents in logs or CI output.
 
 ---
 **Author**: [www.b23prodtm.info](https://www.b23prodtm.info) | **License**: Apache v2
