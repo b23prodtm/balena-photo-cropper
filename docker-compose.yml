@@ -1,11 +1,16 @@
-# Balena one-click deploy file: read as-is by balenaCloud, so it must not
-# contain docker `secrets:` declarations (rejected as additional properties).
+# Balena one-click deploy file: read as-is by balenaCloud. The balena
+# compose format (a subset of Compose 2.4) does not support `secrets:`,
+# `env_file` or variable substitution, so this file declares none of them
+# and no *_FILE path either: there is no /run/secrets on balenaCloud.
+# Runtime secrets are balena dashboard variables (fleet or device, all
+# services or one service), exposed to the containers as environment
+# variables and kept out of the codebase; see README. The empty values
+# below are only defaults overridden by those dashboard variables.
 # No dockerfile: field: balenaCloud resolves Dockerfile.<arch> in each
 # service context (Dockerfile.armv7hf / Dockerfile.aarch64 / Dockerfile.amd64);
 # Dockerfile.armhf/.x86_64 remain for the balena-cloud-apps CLI/CI route.
-# Local/CI runs use docker-compose.<arch> (from docker-compose.template),
-# which keeps the BUILDKIT secrets blocks. On balena, provide MYSQL_PASSWORD,
-# MYSQL_ROOT_PASSWORD and SECURITY_SALT as fleet environment variables.
+# Secret files (.balena/secrets) and the BUILDKIT template blocks are for
+# local docker compose / CI only (docker-compose.<arch>), never balenaCloud.
 # Mandatory for Balena Cloud Services compatibility
 version: '2.1'
 
@@ -20,9 +25,10 @@ services:
     - "8443:443"   # Direct HTTPS access
     mem_limit: 64m
     mem_reservation: 32m
-    environment:
-      SSL_CRT_FILE: /run/secrets/ssl_crt
-      SSL_KEY_FILE: /run/secrets/ssl_key
+    # No SSL_*_FILE here: balenaCloud provides no secret files, so nginx
+    # generates a self-signed certificate for direct :8443 access (the
+    # balena public device URL terminates HTTPS and tunnels to port 80).
+    # A custom certificate file is a local/CI secret-file option only.
     restart: unless-stopped
     depends_on:
       - web
@@ -68,10 +74,8 @@ services:
       # Performance
       WORKERS: "4"
       TIMEOUT: "30"      
-      MYSQL_PASSWORD_FILE: /run/secrets/mysql_password
-      SECURITY_SALT_FILE: /run/secrets/security_salt
-      # Balena one-click deploy: no docker secrets; set these as fleet
-      # environment variables in balenaCloud (empty defaults, no literal secret).
+      # balenaCloud: set MYSQL_PASSWORD and SECURITY_SALT as dashboard
+      # variables before first boot (empty defaults, no literal secret).
       MYSQL_PASSWORD: ""
       SECURITY_SALT: ""
     mem_limit: 128m
@@ -121,9 +125,8 @@ services:
     environment:
       MYSQL_DATABASE: cake_db
       MYSQL_USER: cake_user
-      MYSQL_PASSWORD_FILE: /run/secrets/mysql_password
-      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
-      # Balena one-click deploy: set as fleet environment variables in balenaCloud.
+      # balenaCloud: set MYSQL_PASSWORD and MYSQL_ROOT_PASSWORD as
+      # dashboard variables before first boot (empty defaults only).
       MYSQL_PASSWORD: ""
       MYSQL_ROOT_PASSWORD: ""
     volumes:
