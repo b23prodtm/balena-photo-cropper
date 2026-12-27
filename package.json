@@ -4,7 +4,7 @@
   "dependencies": {
     "balena-cloud-apps": "^1.2.4"
   },
-  "version": "1.0.0",
+  "version": "1.2.1",
   "description": "Balena Photo Cropper is a multi-container solution for Raspberry Pi 3 designed to automate the process of cropping scanned analog photo contact sheets.",
   "main": "index.js",
   "directories": {
