@@ -9,7 +9,7 @@ import logging
 from pathlib import Path
 from PIL import Image
 import pypdfium2 as pdfium
-import tempfile
+import base64
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -52,15 +52,42 @@ class ScannerProcessor:
         h_img, w_img = img.shape[:2]
         min_area = (h_img * w_img) * self.min_area_ratio
 
-        crops = []
+        boxes = []
         for cnt in contours:
             if cv2.contourArea(cnt) > min_area:
                 x, y, w, h = cv2.boundingRect(cnt)
-                if w < w_img * 0.98:
-                    roi = img[y:y+h, x:x+w]
-                    if h > w * 1.1:
-                        roi = cv2.rotate(roi, cv2.ROTATE_90_CLOCKWISE)
-                    crops.append(roi)
+                # Skip the page border itself: a scan holding several
+                # photos must yield one crop per photo, not the page.
+                if w < w_img * 0.98 and h < h_img * 0.98:
+                    boxes.append((x, y, w, h))
+
+        # Drop near-duplicate boxes (same photo detected twice),
+        # keeping the largest of each overlapping pair.
+        boxes.sort(key=lambda b: b[2] * b[3], reverse=True)
+        kept = []
+        for box in boxes:
+            x, y, w, h = box
+            duplicate = False
+            for kx, ky, kw, kh in kept:
+                ix = max(0, min(x + w, kx + kw) - max(x, kx))
+                iy = max(0, min(y + h, ky + kh) - max(y, ky))
+                inter = ix * iy
+                union = w * h + kw * kh - inter
+                if union > 0 and inter / union > 0.8:
+                    duplicate = True
+                    break
+            if not duplicate:
+                kept.append(box)
+
+        # Reading order: top-to-bottom rows, left-to-right in a row.
+        kept.sort(key=lambda b: (b[1] // max(1, h_img // 10), b[0]))
+
+        crops = []
+        for x, y, w, h in kept:
+            roi = img[y:y+h, x:x+w]
+            if h > w * 1.1:
+                roi = cv2.rotate(roi, cv2.ROTATE_90_CLOCKWISE)
+            crops.append(roi)
         return crops
 
     def pdf_to_images(self, pdf_bytes):
@@ -78,7 +105,7 @@ class ScannerProcessor:
             return images
         except Exception as e:
             logger.error(f"PDF conversion error: {e}")
-            return []
+            raise ValueError(f"Unreadable PDF: {e}") from e
 
     def tiff_to_images(self, tiff_bytes):
         """Convert multipage TIFF to image list"""
@@ -97,7 +124,7 @@ class ScannerProcessor:
             return images
         except Exception as e:
             logger.error(f"TIFF conversion error: {e}")
-            return []
+            raise ValueError(f"Unreadable TIFF: {e}") from e
 
     def encode_jpeg(self, img):
         """Encode image as JPEG with 100% quality"""
@@ -111,27 +138,47 @@ class ScannerProcessor:
             return
         # ... (keep the rest of the GUI code if needed for local testing)
 
-    def batch_process(self, file_bytes, file_ext):
-        """Process any format and return detected crops"""
+    SUPPORTED_EXTENSIONS = ('jpg', 'jpeg', 'png', 'bmp', 'pdf', 'tif', 'tiff')
+
+    def batch_process(self, file_bytes, file_ext, mode='multi'):
+        """Process any supported input and return detected crops.
+
+        mode 'multi' (default): every photo detected on every page,
+        e.g. a scan holding several photos on one page, a multipage
+        PDF or a multipage TIFF. mode 'single': first crop only.
+        Raises ValueError with a user-readable detail on bad input.
+        """
         if file_bytes is None or len(file_bytes) == 0:
-            logger.error("Empty file bytes received")
-            return []
+            raise ValueError("Empty file received")
+        ext = (file_ext or '').lower().lstrip('.')
+        if ext not in self.SUPPORTED_EXTENSIONS:
+            raise ValueError(
+                f"Unsupported file type '.{ext or '?'}'. Supported: "
+                + ", ".join(self.SUPPORTED_EXTENSIONS)
+            )
+        if mode not in ('single', 'multi'):
+            raise ValueError(f"Unknown mode '{mode}'. Use 'single' or 'multi'.")
+
         all_crops = []
-        if file_ext.lower() in ['pdf']:
+        if ext == 'pdf':
             images = self.pdf_to_images(file_bytes)
-            for img in images:
-                crops = self.detect_crops(img)
-                all_crops.extend(crops)
-        elif file_ext.lower() in ['tiff', 'tif']:
+        elif ext in ('tiff', 'tif'):
             images = self.tiff_to_images(file_bytes)
-            for img in images:
-                crops = self.detect_crops(img)
-                all_crops.extend(crops)
-        elif file_ext.lower() in ['jpg', 'jpeg', 'png', 'bmp']:
-            nparr = np.frombuffer(file_bytes, np.uint8)
-            img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-            crops = self.detect_crops(img)
-            all_crops.extend(crops)
+        else:
+            img = cv2.imdecode(np.frombuffer(file_bytes, np.uint8), cv2.IMREAD_COLOR)
+            if img is None:
+                raise ValueError(
+                    f"Could not decode '.{ext}' image: file is corrupt "
+                    "or not really an image of that type"
+                )
+            images = [img]
+
+        if not images:
+            raise ValueError(f"No page could be read from '.{ext}' file")
+        for img in images:
+            all_crops.extend(self.detect_crops(img))
+        if mode == 'single':
+            return all_crops[:1]
         return all_crops
 
 processor = ScannerProcessor()
@@ -154,7 +201,7 @@ def crop_image():
     data = request.get_json(silent=True) or {}
     image_b64 = data.get('image')
     if not image_b64:
-        return jsonify({"error": "No image provided"}), 400
+        return _error("No image provided", "Expected JSON with a base64 'image' field", 400)
 
     try:
         x = int(data.get('x', 0))
@@ -162,21 +209,21 @@ def crop_image():
         width = int(data.get('width', 0))
         height = int(data.get('height', 0))
     except (TypeError, ValueError):
-        return jsonify({"error": "Invalid crop coordinates"}), 400
+        return _error("Invalid crop coordinates", "x, y, width, height must be integers with width/height > 0", 400)
     if width <= 0 or height <= 0 or x < 0 or y < 0:
-        return jsonify({"error": "Invalid crop coordinates"}), 400
+        return _error("Invalid crop coordinates", "x, y, width, height must be integers with width/height > 0", 400)
 
     try:
         raw = base64.b64decode(image_b64, validate=True)
     except Exception:
-        return jsonify({"error": "Invalid image encoding"}), 400
+        return _error("Invalid image encoding", "The 'image' field is not valid base64", 400)
     img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
     if img is None:
-        return jsonify({"error": "Invalid image or unsupported format"}), 400
+        return _error("Invalid image", "The decoded bytes are not a readable image", 400)
 
     cropped = img[y:y + height, x:x + width]
     if cropped.size == 0:
-        return jsonify({"error": "Crop rectangle outside image"}), 400
+        return _error("Crop rectangle outside image", "The requested rectangle does not intersect the image", 400)
 
     return jsonify({
         "status": "success",
@@ -186,127 +233,102 @@ def crop_image():
     }), 200
 
 
-@app.route('/process', methods=['POST'])
-def process_image():
-    """Process image and return JSON result"""
-    if 'image' not in request.files:
-        return jsonify({"error": "No image provided"}), 400
+def _error(message, detail, status):
+    """Structured error: short message plus a user-readable detail."""
+    logger.error("%s: %s", message, detail)
+    return jsonify({"success": False, "error": message, "detail": detail}), status
 
-    file = request.files['image']
-    nparr = np.frombuffer(file.read(), np.uint8)
-    img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
-    if img is None:
-        return jsonify({"error": "Invalid image or unsupported format"}), 400
+def _crops_response(crops, mode, message):
+    """Return every crop as base64 JPEG.
 
-    crops = processor.detect_crops(img)
-    if not crops:
-        return jsonify({"error": "No contours found"}), 404
-
-    # Save processed image to temp file
-    with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as tmp:
-        tmp.write(processor.encode_jpeg(crops[0]))
-        tmp_path = tmp.name
-
+    Crops used to be written to a temp file in this container and
+    only the first path returned, which the web container cannot
+    read. The caller now receives all crops and saves them itself.
+    """
     return jsonify({
         "status": "success",
-        "message": "Image processed successfully",
-        "image_path": tmp_path,
-        "num_crops": len(crops)
+        "success": True,
+        "message": message,
+        "mode": mode,
+        "num_crops": len(crops),
+        "crops": [
+            {
+                "index": i,
+                "width": int(crop.shape[1]),
+                "height": int(crop.shape[0]),
+                "image": base64.b64encode(processor.encode_jpeg(crop)).decode('ascii'),
+            }
+            for i, crop in enumerate(crops)
+        ],
     }), 200
+
+
+def _process_upload(field_names, forced_ext=None):
+    """Shared upload handling for /process* endpoints.
+
+    Accepts the historical field names ('image', 'scan', 'pdf',
+    'tiff', 'file') so older clients keep working, plus a 'mode'
+    form field: 'single' (first crop) or 'multi' (default, every
+    photo on every page).
+    """
+    file = None
+    for name in field_names:
+        if name in request.files and request.files[name].filename:
+            file = request.files[name]
+            break
+    if file is None:
+        return _error(
+            "No file provided",
+            f"Expected a multipart file field named one of: {', '.join(field_names)}",
+            400,
+        )
+    mode = request.form.get('mode', 'multi')
+    ext = forced_ext or Path(file.filename).suffix.lstrip('.')
+    try:
+        crops = processor.batch_process(file.read(), ext, mode=mode)
+    except ValueError as e:
+        return _error("Could not process file", str(e), 400)
+    except Exception as e:
+        logger.exception("Processing failed for %s", file.filename)
+        return _error("Processing failed", f"{type(e).__name__}: {e}", 500)
+    if not crops:
+        return _error(
+            "No photo detected",
+            "No photo contour found in the uploaded file. "
+            "Check the scan contrast, or crop manually in single mode.",
+            404,
+        )
+    return _crops_response(crops, mode, f"{len(crops)} photo(s) extracted")
+
+
+@app.route('/process', methods=['POST'])
+def process_image():
+    """Process one image (single or multi-photo scan)."""
+    return _process_upload(['image', 'scan', 'file'])
+
 
 @app.route('/process-pdf', methods=['POST'])
 def process_pdf():
-    """Process PDF and return JSON result"""
-    if 'pdf' not in request.files:
-        return jsonify({"error": "No PDF file provided"}), 400
+    """Process a (multipage) PDF, every photo on every page."""
+    return _process_upload(['pdf', 'file'], forced_ext='pdf')
 
-    file = request.files['pdf']
-    try:
-        file_bytes = file.read()
-        if not file_bytes:
-            return jsonify({"error": "Empty PDF file"}), 400
-
-        crops = processor.batch_process(file_bytes, 'pdf')
-        if not crops:
-            return jsonify({"error": "No contours found in PDF"}), 404
-
-        with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as tmp:
-            tmp.write(processor.encode_jpeg(crops[0]))
-            tmp_path = tmp.name
-
-        return jsonify({
-            "status": "success",
-            "message": "PDF processed successfully",
-            "image_path": tmp_path,
-            "num_crops": len(crops)
-        }), 200
-
-    except Exception as e:
-        logger.error(f"PDF processing error: {str(e)}")
-        return jsonify({"error": f"PDF processing failed: {str(e)}"}), 400
 
 @app.route('/process-tiff', methods=['POST'])
 def process_tiff():
-    """Process TIFF and return JSON result"""
-    if 'tiff' not in request.files:
-        return jsonify({"error": "No TIFF file provided"}), 400
+    """Process a (multipage) TIFF, every photo on every page."""
+    return _process_upload(['tiff', 'file'], forced_ext='tiff')
 
-    file = request.files['tiff']
-    try:
-        file_bytes = file.read()
-        if not file_bytes:
-            return jsonify({"error": "Empty TIFF file"}), 400
-
-        crops = processor.batch_process(file_bytes, 'tif')
-        if not crops:
-            return jsonify({"error": "No contours found in TIFF"}), 404
-
-        with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as tmp:
-            tmp.write(processor.encode_jpeg(crops[0]))
-            tmp_path = tmp.name
-
-        return jsonify({
-            "status": "success",
-            "message": "TIFF processed successfully",
-            "image_path": tmp_path,
-            "num_crops": len(crops)
-        }), 200
-
-    except Exception as e:
-        logger.error(f"TIFF processing error: {str(e)}")
-        return jsonify({"error": f"TIFF processing failed: {str(e)}"}), 400
 
 @app.route('/process-batch', methods=['POST'])
 def process_batch():
-    """Process batch file and return JSON result"""
-    if 'file' not in request.files:
-        return jsonify({"error": "No file provided"}), 400
+    """Process any supported input: image, PDF or TIFF.
 
-    file = request.files['file']
-    filename = file.filename.lower()
-    file_ext = Path(filename).suffix.lstrip('.')
+    mode=multi (default) returns one crop per detected photo;
+    mode=single returns only the first.
+    """
+    return _process_upload(['file', 'image', 'scan'])
 
-    try:
-        file_bytes = file.read()
-        crops = processor.batch_process(file_bytes, file_ext)
-        if not crops:
-            return jsonify({"error": "No contours found"}), 404
-
-        with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as tmp:
-            tmp.write(processor.encode_jpeg(crops[0]))
-            tmp_path = tmp.name
-
-        return jsonify({
-            "status": "success",
-            "message": "Batch processed successfully",
-            "image_path": tmp_path,
-            "num_crops": len(crops)
-        }), 200
-
-    except Exception as e:
-        logger.error(f"Batch processing error: {str(e)}")
-        return jsonify({"error": f"Processing failed: {str(e)}"}), 400
 
 @app.route('/approved-crops', methods=['GET'])
 def get_approved_crops():

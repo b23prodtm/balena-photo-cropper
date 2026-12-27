@@ -5,6 +5,7 @@ Tests: /process, /process-pdf, /process-tiff
 """
 
 import requests
+import io
 import json
 import time
 import os
@@ -153,6 +154,84 @@ class CropperFlaskTest:
             self.log("FAIL", f"/process-tiff request failed: {str(e)}")
             return False
 
+
+    def _multi_photo_scan_bytes(self):
+        """Synthetic scan: 4 photos on one page (2x2)."""
+        from PIL import Image, ImageDraw
+        img = Image.new('RGB', (1200, 900), color='white')
+        draw = ImageDraw.Draw(img)
+        for (x, y, color) in [(60, 60, 'lightblue'), (640, 60, 'lightgreen'),
+                              (60, 480, 'lightyellow'), (640, 480, 'lightcoral')]:
+            draw.rectangle([x, y, x + 500, y + 360], fill=color, outline='black', width=3)
+        buf = io.BytesIO()
+        img.save(buf, 'JPEG', quality=95)
+        return buf.getvalue()
+
+    def test_process_batch_multi_photo_scan(self):
+        """Multi batch: one crop per photo on a single scanned page."""
+        print("\n🗂️ Testing /process-batch multi-photo scan...")
+        try:
+            files = {'file': ('scan.jpg', self._multi_photo_scan_bytes(), 'image/jpeg')}
+            response = requests.post(f"{self.base_url}/process-batch",
+                                     files=files, data={'mode': 'multi'},
+                                     timeout=self.timeout)
+            data = response.json()
+            crops = data.get('crops') or []
+            if response.status_code == 200 and data.get('num_crops') == 4 and len(crops) == 4 \
+                    and all(c.get('image') for c in crops):
+                self.log("PASS", "/process-batch extracted 4 photos from one page")
+                return True
+            self.log("FAIL", f"/process-batch multi: HTTP {response.status_code}, "
+                             f"num_crops={data.get('num_crops')}, body={response.text[:300]}")
+            return False
+        except Exception as e:
+            self.log("FAIL", f"/process-batch multi failed: {e}")
+            return False
+
+    def test_process_batch_single_mode(self):
+        """Single mode keeps only the first detected crop."""
+        print("\n🖼️ Testing /process-batch single mode...")
+        try:
+            files = {'file': ('scan.jpg', self._multi_photo_scan_bytes(), 'image/jpeg')}
+            response = requests.post(f"{self.base_url}/process-batch",
+                                     files=files, data={'mode': 'single'},
+                                     timeout=self.timeout)
+            data = response.json()
+            if response.status_code == 200 and data.get('num_crops') == 1:
+                self.log("PASS", "/process-batch single returned 1 crop")
+                return True
+            self.log("FAIL", f"/process-batch single: HTTP {response.status_code}, "
+                             f"num_crops={data.get('num_crops')}, body={response.text[:300]}")
+            return False
+        except Exception as e:
+            self.log("FAIL", f"/process-batch single failed: {e}")
+            return False
+
+    def test_error_details(self):
+        """Errors carry a user-readable detail, not a generic message."""
+        print("\n⚠️ Testing detailed error responses...")
+        cases = [
+            ('unsupported type', {'file': ('notes.txt', b'hello', 'text/plain')}, 'Unsupported'),
+            ('corrupt image', {'file': ('scan.jpg', b'not a jpeg', 'image/jpeg')}, 'decode'),
+            ('missing file', None, 'multipart'),
+        ]
+        ok = True
+        for name, files, needle in cases:
+            try:
+                response = requests.post(f"{self.base_url}/process-batch",
+                                         files=files, timeout=self.timeout)
+                data = response.json()
+                detail = data.get('detail') or ''
+                if response.status_code == 400 and needle.lower() in detail.lower():
+                    self.log("PASS", f"error detail for {name}: {detail}")
+                else:
+                    self.log("FAIL", f"error detail for {name}: HTTP {response.status_code}, body={response.text[:300]}")
+                    ok = False
+            except Exception as e:
+                self.log("FAIL", f"error detail for {name} failed: {e}")
+                ok = False
+        return ok
+
     def run_all_tests(self, test_dir="."):
         """Run all tests"""
         print("=" * 60)
@@ -173,6 +252,9 @@ class CropperFlaskTest:
                 '/process (JPEG)': self.test_process_jpeg(),
                 '/process-pdf': self.test_process_pdf(),
                 '/process-tiff': self.test_process_tiff(),
+                '/process-batch multi-photo': self.test_process_batch_multi_photo_scan(),
+                '/process-batch single': self.test_process_batch_single_mode(),
+                'detailed errors': self.test_error_details(),
             }
 
             print("\n" + "=" * 60)

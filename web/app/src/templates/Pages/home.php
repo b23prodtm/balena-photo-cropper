@@ -192,22 +192,27 @@ $this->assign('title', 'Accueil');
 </div>
 
 <div class="ai-card">
-    <h2>✨ Restauration IA - Optimisé Raspberry Pi 2/3</h2>
+    <h2>✂️ Découpage de scans - single ou multi batch</h2>
     <div class="ai-features">
         <div class="ai-feature">
-            <h3>🎨 Colorisation LUT</h3>
-            <p>Redonnez des teintes naturelles aux photos N&B. Modèle léger 1Mo, instantané sur RPi, 0 swap.</p>
+            <h3>🖼️ Single : une photo</h3>
+            <p>Une image JPG, PNG ou BMP contenant une photo : premier découpage détecté, ou recadrage manuel dans l'interface CropperJS.</p>
         </div>
         <div class="ai-feature">
-            <h3>🌗 Mode HDR CLAHE</h3>
-            <p>Débouchage automatique des ombres et récupération des hautes lumières. Traitement < 50ms.</p>
+            <h3>🗂️ Multi batch : plusieurs photos par page</h3>
+            <p>Un scan contenant plusieurs photos sur la même page est découpé en un fichier par photo détectée, dans l'ordre de lecture.</p>
         </div>
         <div class="ai-feature">
-            <h3>🤖 Upscale IA x4</h3>
-            <p>Real-ESRGAN ncnn int8 : seulement 6Mo. Qualité pro, ~3min/photo sur RPi3. CPU only.</p>
+            <h3>📄 PDF et TIFF multipages</h3>
+            <p>Chaque page d'un PDF ou d'un TIFF multipage est traitée comme un scan : toutes les photos de toutes les pages sont extraites.</p>
         </div>
+        <div class="ai-feature">
+            <h3>⚠️ Erreurs détaillées</h3>
+            <p>Si un envoi échoue, le détail s'affiche : type de fichier refusé, taille limite, ou réponse du service de découpage.</p>
+        </div>
+    </div>
     <div class="ai-cta">
-        <?= $this->Html->link('Lancer une restauration IA',
+        <?= $this->Html->link('Découper un scan',
             ['controller' => 'Uploads', 'action' => 'add'])?>
     </div>
 </div>

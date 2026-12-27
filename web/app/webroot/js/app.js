@@ -38,6 +38,31 @@ function preventDefaults(e) {
     e.stopPropagation();
 }
 
+
+// Read a JSON response, keeping the server error detail (and the
+// HTTP status) so failures are shown with their cause, not a
+// generic message. Non-JSON bodies are surfaced truncated.
+async function readJson(response) {
+    const text = await response.text();
+    try {
+        return JSON.parse(text);
+    } catch (e) {
+        return {
+            success: false,
+            error: 'Réponse illisible du serveur (HTTP ' + response.status + ')',
+            detail: text.slice(0, 300)
+        };
+    }
+}
+
+function errorText(data, response) {
+    const parts = [];
+    if (data && data.error) parts.push(data.error);
+    if (data && data.detail) parts.push(data.detail);
+    if (response && !response.ok) parts.push('HTTP ' + response.status);
+    return parts.length ? parts.join(' — ') : 'erreur inconnue';
+}
+
 async function handleFileUpload(file) {
     const formData = new FormData();
     formData.append('file', file);
@@ -48,10 +73,10 @@ async function handleFileUpload(file) {
             body: formData
         });
 
-        const data = await response.json();
+        const data = await readJson(response);
 
         if (!data.success) {
-            alert('Upload failed: ' + (data.error || 'unknown'));
+            alert("Échec de l'envoi : " + errorText(data, response));
             return;
         }
 
@@ -62,7 +87,7 @@ async function handleFileUpload(file) {
         }
     } catch (err) {
         console.error('Upload error:', err);
-        alert('Erreur réseau');
+        alert("Échec de l'envoi : erreur réseau ou serveur injoignable (" + err.message + ')');
     }
 }
 
@@ -138,16 +163,16 @@ exportBtn.addEventListener('click', async () => {
                 body: formData
             });
 
-            const result = await response.json();
+            const result = await readJson(response);
 
             if (result.success) {
                 window.open(result.file, '_blank');
             } else {
-                alert('Erreur sauvegarde crop');
+                alert('Échec de la sauvegarde du crop : ' + errorText(result, response));
             }
         } catch (err) {
             console.error('Export error:', err);
-            alert('Erreur réseau lors de l\'export');
+            alert("Échec de l'export : erreur réseau ou serveur injoignable (" + err.message + ')');
         }
     }, 'image/jpeg', 0.95);
 });
