@@ -28,7 +28,11 @@
   * - optional: Do not throw an exception if the plugin is not found. Default false.
   */
 return [
-    'DebugKit' => ['onlyDebug' => true],
+    // DebugKit is a require-dev package: production images install
+    // --no-dev, so it must stay optional or a stray DEBUG=true variable
+    // (balena variables override compose) fatals the homepage with
+    // "Missing Plugin DebugKit" instead of degrading. See issue #36.
+    'DebugKit' => ['onlyDebug' => true, 'optional' => true],
     'Bake' => ['onlyCli' => true, 'optional' => true],
     'Migrations' => ['onlyCli' => true],
 
