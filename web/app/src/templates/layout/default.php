@@ -11,6 +11,8 @@ $cakeDescription = 'Balena Photo Cropper';
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
     <?= $this->fetch('script') ?>
+    <link rel="stylesheet" href="/vendor/cookieconsent-3.3.1/cookieconsent.css">
+    <link rel="stylesheet" href="/css/cookieconsent-site.css">
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -88,6 +90,9 @@ $cakeDescription = 'Balena Photo Cropper';
     <footer class="main-footer">
         <p>🐳 Docker Compose | ⚡ CakePHP & OpenCV | 🔧 Bruno (b23prodtm)</p>
         <p style="margin-top: 0.5rem; font-size: 0.9rem;">© 2026 Photo Cropper</p>
+        <p style="margin-top: 0.5rem; font-size: 0.9rem;"><a href="#" class="cookie-manage-link" data-cc="show-preferencesModal">Gérer mes cookies</a></p>
     </footer>
+    <script src="/vendor/cookieconsent-3.3.1/cookieconsent.umd.js"></script>
+    <script src="/js/cookieconsent-config.js"></script>
 </body>
 </html>
