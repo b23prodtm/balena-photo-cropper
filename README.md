@@ -11,6 +11,8 @@ Cropper Service (Python/OpenCV): A Flask API that processes images to detect con
 
 Web Service (CakePHP): A user-friendly frontend for uploading, previewing, and managing your digitalized library.
 
+Cloudflared Service: optional Cloudflare Tunnel connector (outbound only) serving the application on a public hostname such as `www.b23prodtm.info`, with no inbound port opened.
+
 🔧 Prerequisites
 
 A balenaCloud account.
@@ -65,6 +67,7 @@ Set these variables **before the first boot** of a device (fleet dashboard →
 | `MYSQL_ROOT_PASSWORD` | `mysqldb` | `mysqldb` service |
 | `SECURITY_SALT` | `web` | `web` service |
 | `APP_FULL_BASE_URL` | `web` (not a secret) | `web` service, production public URL |
+| `TUNNEL_TOKEN` | `cloudflared` | `cloudflared` service only |
 
 Scopes and priority: a variable can be defined for the whole fleet or for a
 single device, and for all services or one specific service. When several
@@ -133,6 +136,30 @@ update_templates && ln -sf docker-compose.armhf docker-compose.yml
 
 That error comes from an unsupported docker `secrets:` declaration in the compose file being deployed. For the CLI route, link the target architecture compose file (whose BUILDKIT blocks are filtered out for Balena), e.g. for ARMv7 (armhf): `update_templates && ln -sf docker-compose.armhf docker-compose.yml`
 [Build Time secrets](https://docs.balena.io/learn/more/masterclasses/cli-masterclass#id-8.1-build-time-secrets)
+
+## 🌐 Cloudflare Tunnel (optional public hostname)
+
+The `cloudflared` service runs the official Cloudflare Tunnel connector
+(pinned binary, checksum-verified at build time; the official
+`cloudflare/cloudflared` image has no ARMv7 variant, so this repository
+builds its own Alpine image around the official `cloudflared-linux-armhf`
+binary for Raspberry Pi 3 / armv7hf devices). It only dials out to
+Cloudflare: no inbound port is opened on the device or the router, and the
+service publishes no port.
+
+1. In Cloudflare Zero Trust, create a tunnel (connector type: Cloudflared).
+2. Copy its tunnel token into the balenaCloud dashboard as the
+   `TUNNEL_TOKEN` variable, scoped to the `cloudflared` service only
+   (fleet or device variables). Never commit the token to this repository
+   or print it in logs: anyone holding it can run the tunnel.
+3. Deploy (deploy button or CLI route) and check the `cloudflared`
+   service logs: with no token it logs that the tunnel is disabled and
+   waits idle, so local runs, CI and the homepage are unaffected; with a
+   token it connects to Cloudflare.
+4. Only once the connector is healthy, add the public hostname route in
+   Cloudflare last, for example `www.b23prodtm.info` -> `http://nginx:80`
+   (the service name and container port on the compose network), then set
+   `APP_FULL_BASE_URL` to `https://www.b23prodtm.info`.
 
 ## 🧪 Local / CI only: `.balena/secrets` secret files (BuildKit)
 

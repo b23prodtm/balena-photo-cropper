@@ -1,0 +1,30 @@
+# Balena one-click copy of Dockerfile.armhf (balena arch name: armv7hf),
+# read as-is by balenaCloud without the balena-cloud-apps filter.
+# Official cloudflare/cloudflared image has no linux/arm/v7 variant, so this
+# image wraps the official pinned cloudflared binary (SHA256 from the
+# upstream release, verified at build time) on Alpine.
+FROM alpine:3.19
+
+ARG CLOUDFLARED_VERSION=2026.12.2
+ARG BALENA_ARCH=armv7hf
+
+RUN apk add --no-cache ca-certificates \
+    && case "${BALENA_ARCH}" in \
+        armhf|armv7hf) asset="cloudflared-linux-armhf"; sha256="b27d4805874a1731e11ef0830a586e3bc522fd17530c3feecc897897fcb6d7ab" ;; \
+        aarch64|arm64) asset="cloudflared-linux-arm64"; sha256="4dcab96c353485a9b7f3919c2762f2875560553469460c821a696b6f16e2d947" ;; \
+        x86_64|amd64) asset="cloudflared-linux-amd64"; sha256="758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2" ;; \
+        *) echo "Unsupported BALENA_ARCH: ${BALENA_ARCH}" >&2; exit 1 ;; \
+    esac \
+    && wget -qO /usr/local/bin/cloudflared \
+        "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/${asset}" \
+    && echo "${sha256}  /usr/local/bin/cloudflared" | sha256sum -c - \
+    && chmod +x /usr/local/bin/cloudflared \
+    && cloudflared --version
+
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+ENV HOME=/tmp
+USER nobody
+
+ENTRYPOINT ["/entrypoint.sh"]

@@ -2,7 +2,7 @@
 # Structure: ./cropper, ./web, ./nginx (pas services/)
 
 group "default" {
-  targets = ["cropper-x86_64", "web-x86_64", "nginx-x86_64", "mysqldb-x86_64"]
+  targets = ["cropper-x86_64", "web-x86_64", "nginx-x86_64", "mysqldb-x86_64", "cloudflared-x86_64"]
 }
 
 variable "REGISTRY" {
@@ -177,13 +177,33 @@ target "mysqldb" {
   ]
 }
 
+
+# ============================================================================
+# CLOUDFLARED SERVICE - Cloudflare Tunnel connector (pinned official binary)
+# ============================================================================
+target "cloudflared" {
+  inherits = ["common"]
+
+  context = "./cloudflared"
+
+  tags = [
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-cloudflared:latest",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cloudflared:${replace(BAKE_TAG, "/", "-")}" : "",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cloudflared:${GITHUB_SHA}" : ""
+  ]
+
+  dockerfile = "Dockerfile.${BALENA_ARCH}"
+
+  output = ["type=registry"]
+}
+
 # ============================================================================
 # MATRIX BUILDS - Different configurations with platform-specific tags
 # ============================================================================
 
 # Build for testing locally (arm/v7 only, for Raspberry Pi)
 group "armhf" {
-  targets = ["cropper-armhf", "web-armhf", "nginx-armhf", "mysqldb-armhf"]
+  targets = ["cropper-armhf", "web-armhf", "nginx-armhf", "mysqldb-armhf", "cloudflared-armhf"]
 }
 
 target "cropper-armhf" {
@@ -234,7 +254,7 @@ target "mysqldb-armhf" {
 
 # Build for testing locally (arm64 only, for Raspberry Pi 3-4-5)
 group "aarch64" {
-  targets = ["cropper-aarch64", "web-aarch64", "nginx-aarch64", "mysqldb-aarch64"]
+  targets = ["cropper-aarch64", "web-aarch64", "nginx-aarch64", "mysqldb-aarch64", "cloudflared-aarch64"]
 }
 
 target "cropper-aarch64" {
@@ -285,7 +305,7 @@ target "mysqldb-aarch64" {
 
 # Build for AMD64 (local development)
 group "x86_64" {
-  targets = ["cropper-x86_64", "web-x86_64", "nginx-x86_64", "mysqldb-x86_64"]
+  targets = ["cropper-x86_64", "web-x86_64", "nginx-x86_64", "mysqldb-x86_64", "cloudflared-x86_64"]
 }
 
 target "cropper-x86_64" {
@@ -332,4 +352,40 @@ target "mysqldb-x86_64" {
     BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-mysqldb:${replace(BAKE_TAG, "/", "-")}-amd64" : "",
     GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-mysqldb:${GITHUB_SHA}-amd64" : ""
   ]
+}
+
+target "cloudflared-armhf" {
+  inherits = ["cloudflared"]
+  platforms = ["linux/arm/v7"]
+  dockerfile = "Dockerfile.armhf"
+  tags = [
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-cloudflared:arm32v7",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cloudflared:${replace(BAKE_TAG, "/", "-")}-arm32v7" : "",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cloudflared:${GITHUB_SHA}-arm32v7" : ""
+  ]
+  depends_on = ["nginx-armhf"]
+}
+
+target "cloudflared-aarch64" {
+  inherits = ["cloudflared"]
+  platforms = ["linux/arm64"]
+  dockerfile = "Dockerfile.aarch64"
+  tags = [
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-cloudflared:arm64v8",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cloudflared:${replace(BAKE_TAG, "/", "-")}-arm64v8" : "",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cloudflared:${GITHUB_SHA}-arm64v8" : ""
+  ]
+  depends_on = ["nginx-aarch64"]
+}
+
+target "cloudflared-x86_64" {
+  inherits = ["cloudflared"]
+  platforms = ["linux/amd64"]
+  dockerfile = "Dockerfile.x86_64"
+  tags = [
+    "${REGISTRY}/${image_owner()}/balena-photo-cropper-cloudflared:amd64",
+    BAKE_TAG != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cloudflared:${replace(BAKE_TAG, "/", "-")}-amd64" : "",
+    GITHUB_SHA != "" ? "${REGISTRY}/${image_owner()}/balena-photo-cropper-cloudflared:${GITHUB_SHA}-amd64" : ""
+  ]
+  depends_on = ["nginx-x86_64"]
 }

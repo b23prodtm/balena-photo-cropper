@@ -151,6 +151,25 @@ services:
     networks:
       - cakephp-network
 
+
+  # Cloudflared - Cloudflare Tunnel connector (outbound only, no port).
+  # Serves www.b23prodtm.info -> http://nginx:80 once the public
+  # hostname route is added in Cloudflare (route last, connector first).
+  cloudflared:
+    build:
+      context: ./cloudflared
+      dockerfile: Dockerfile.x86_64
+    environment:
+      # Local/CI: TUNNEL_TOKEN from the environment; empty = tunnel disabled, service waits idle.
+      TUNNEL_TOKEN: "${TUNNEL_TOKEN:-}"
+    mem_limit: 64m
+    mem_reservation: 32m
+    restart: unless-stopped
+    depends_on:
+      - nginx
+    networks:
+      - cakephp-network
+
 # Volumes - ONLY named volumes (no bind mounts for Balena Cloud compatibility)
 volumes:
   cropper-data:
