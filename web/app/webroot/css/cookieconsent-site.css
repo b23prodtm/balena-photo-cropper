@@ -1,0 +1,46 @@
+/*
+ * Ajustements du site pour CookieConsent v3.3.1 (voir
+ * web/app/webroot/js/cookieconsent-config.js).
+ *
+ * Les trois boutons du premier affichage sont au même niveau
+ * (equalWeightButtons) et dans cet ordre, de gauche à droite :
+ * « Tout refuser », « Personnaliser », « Tout accepter ».
+ * La bibliothèque regroupe les boutons ; display: contents aplatit les
+ * groupes pour que l'ordre flex ci-dessous s'applique aux trois boutons.
+ */
+#cc-main .cm__btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+
+#cc-main .cm__btns .cm__btn-group {
+    display: contents;
+}
+
+#cc-main .cm__btn[data-role="necessary"] {
+    order: 1;
+}
+
+#cc-main .cm__btn[data-role="show"] {
+    order: 2;
+}
+
+#cc-main .cm__btn[data-role="all"] {
+    order: 3;
+}
+
+.cookie-manage-link {
+    color: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.cropper-blocked {
+    border: 1px solid #d9c27a;
+    background: #fff8e1;
+    color: #5d4a00;
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1rem 0;
+}

@@ -15,7 +15,7 @@
  */
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
     <?= $this->Html->charset() ?>
     <title>
@@ -28,12 +28,17 @@
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
     <?= $this->fetch('script') ?>
+    <link rel="stylesheet" href="/vendor/cookieconsent-3.3.1/cookieconsent.css">
+    <link rel="stylesheet" href="/css/cookieconsent-site.css">
 </head>
 <body>
     <div class="error-container">
         <?= $this->Flash->render() ?>
         <?= $this->fetch('content') ?>
         <?= $this->Html->link(__('Back'), 'javascript:history.back()') ?>
+        <p><a href="#" class="cookie-manage-link" data-cc="show-preferencesModal">Gérer mes cookies</a></p>
     </div>
+    <script src="/vendor/cookieconsent-3.3.1/cookieconsent.umd.js"></script>
+    <script src="/js/cookieconsent-config.js"></script>
 </body>
 </html>

@@ -196,5 +196,31 @@ chmod 600 .balena/secrets/ssl_key_file .balena/secrets/ssl_crt_file
 > Do not commit `.balena/secrets/*` to git (already covered by `.gitignore`),
 > and do not print their contents in logs or CI output.
 
+## 🍪 Cookies and consent (CookieConsent 3.3.1, self-hosted)
+
+The site uses [CookieConsent v3.3.1](https://github.com/orestbida/cookieconsent)
+(MIT), self-hosted under `web/app/webroot/vendor/cookieconsent-3.3.1/`
+(no CDN for the consent library itself), configured in
+`web/app/webroot/js/cookieconsent-config.js` with French texts.
+
+Audit of the code (main `3e877b9`): no audience analytics, no advertising,
+no social network, no third-party iframe, no `localStorage`/`sessionStorage`;
+CSS and fonts are local. Categories therefore mirror reality only:
+
+- **Strictly necessary** (locked, cannot be disabled): PHP session,
+  CSRF token cookie (`httpOnly`), and the `cc_cookie` consent cookie.
+- **External content** (off by default, blocked before consent): CropperJS
+  1.6.2 (CSS + JS) from cdnjs (`cdnjs.cloudflare.com`), used only by the
+  interactive cropper page (`/cropper`), together with the local
+  `/js/app.js` that depends on it. No request to cdnjs happens before the
+  visitor accepts this category; the homepage and the single/multi batch
+  upload work without it.
+
+On first display, « Tout refuser », « Personnaliser » and « Tout accepter »
+are shown at the same level. The choice is kept for 182 days (6 months) and
+can be changed at any time via the permanent « Gérer mes cookies » footer
+link (homepage, default layout and error pages); withdrawing the external
+category reloads the page so CropperJS stops being loaded immediately.
+
 ---
 **Author**: [www.b23prodtm.info](https://www.b23prodtm.info) | **License**: Apache v2

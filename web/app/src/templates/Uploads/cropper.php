@@ -3,9 +3,16 @@ $this->assign('title', 'Cropper');
 ?>
 
 <?php $this->start('css'); ?>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
-<link rel="stylesheet" href="/assets/css/cropper.css">
+<link rel="stylesheet" href="/css/cropper.css">
 <?php $this->end(); ?>
+
+<div class="cropper-blocked" id="cropperBlocked">
+    <p>Le cropper interactif charge la bibliothèque CropperJS depuis le CDN cdnjs.
+    Elle est bloquée tant que la catégorie « Contenu externe » n'est pas acceptée :
+    aucun appel à cdnjs n'a lieu avant votre accord. Le découpage single/multi batch
+    reste disponible sans elle.</p>
+    <p><a href="#" class="cookie-manage-link" data-cc="show-preferencesModal">Gérer mes cookies</a></p>
+</div>
 
 <div class="layout">
     <div class="header">
@@ -27,7 +34,19 @@ $this->assign('title', 'Cropper');
     </div>
 </div>
 
-<?php $this->start('script'); ?>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
-<script src="/assets/js/app.js"></script>
-<?php $this->end(); ?>
+<?php
+// Scripts bloqués en fin de contenu (pas dans le bloc 'script' du <head>) :
+// le DOM du cropper existe déjà quand ils s'exécutent après accord, et la
+// bibliothèque de consentement, chargée en fin de layout, les détecte.
+?>
+<script type="text/plain" data-category="external">
+    // CropperJS CSS (cdnjs) : injectée seulement après accord, comme le JS.
+    var cropperCss = document.createElement('link');
+    cropperCss.rel = 'stylesheet';
+    cropperCss.href = 'https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css';
+    document.head.appendChild(cropperCss);
+    var blocked = document.getElementById('cropperBlocked');
+    if (blocked) { blocked.remove(); }
+</script>
+<script type="text/plain" data-category="external" data-src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+<script type="text/plain" data-category="external" data-src="/js/app.js"></script>
