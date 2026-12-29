@@ -301,7 +301,21 @@ class UploadsController extends AppController
     public function index()
     {
         $uploadsDir = WWW_ROOT . 'uploads' . DS;
-        $files = glob($uploadsDir . '*.{jpg,jpeg,png,bmp,pdf,tif,tiff}', GLOB_BRACE) ?: [];
-        $this->set('files', array_map('basename', $files));
+        $files = [];
+        if (is_dir($uploadsDir)) {
+            // Do not use glob(..., GLOB_BRACE): that constant does not
+            // exist on Alpine/musl PHP builds (the web image), and
+            // referencing it is a fatal Error there, so /uploads
+            // answered 500 before the template ever rendered.
+            foreach (scandir($uploadsDir) ?: [] as $file) {
+                $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+                if (is_file($uploadsDir . $file)
+                    && in_array($ext, self::SUPPORTED_EXTENSIONS, true)) {
+                    $files[] = $file;
+                }
+            }
+            sort($files, SORT_NATURAL | SORT_FLAG_CASE);
+        }
+        $this->set('files', $files);
     }
 }
