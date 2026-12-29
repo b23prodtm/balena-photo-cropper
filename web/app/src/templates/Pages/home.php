@@ -219,6 +219,12 @@ $this->assign('title', 'Accueil');
     </div>
 </div>
 
+<section aria-label="Interface CropperJS">
+    <h2>Interface CropperJS</h2>
+    <p>Recadrage manuel d'une image dans le navigateur, avec export du crop.</p>
+    <p><?= $this->Html->link('Ouvrir l’interface CropperJS', ['controller' => 'Uploads', 'action' => 'cropper']) ?></p>
+</section>
+
 <details class="readme-toggle">
     <summary>📖 Documentation complète du projet</summary>
     <article>

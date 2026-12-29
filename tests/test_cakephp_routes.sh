@@ -57,6 +57,7 @@ test_homepage_content_and_links() {
     for needle in "Balena Photo Cropper" "Single" "Multi batch" \
                   "JPG" "PNG" "BMP" "PDF" "TIFF" \
                   "Plan du site" "/uploads/add" "/cropper" "/uploads" \
+                  "Interface CropperJS" 'href="/cropper"' \
                   "Changelog" "1.3.0" "CookieConsent"; do
         if grep -qF "$needle" <<< "$homepage"; then
             log_pass "Homepage documentation mentions: $needle"
@@ -95,6 +96,34 @@ test_homepage_content_and_links() {
             log_fail "Homepage link $href answers $link_code (expected 200)"
         fi
     done <<< "$hrefs"
+
+    # The homepage documentation must lead to the real CropperJS
+    # interface, not merely mention its route: follow the exact
+    # /cropper href it emits and verify the interface markup.
+    local cropper_href cropper_page cropper_code
+    cropper_href="$(grep -o 'href="[^"]*"' <<< "$homepage" \
+                    | sed 's/^href="//; s/"$//' | grep -Fx '/cropper' | head -n1)"
+    if [ -z "$cropper_href" ]; then
+        log_fail "Homepage emits no canonical /cropper interface link"
+        return 1
+    fi
+    cropper_page="$(curl -s -L -m "$TIMEOUT" -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
+                    -w $'\n%{http_code}' "$BASE_URL$cropper_href")"
+    cropper_code="${cropper_page##*$'\n'}"
+    cropper_page="${cropper_page%$'\n'*}"
+    if [ "$cropper_code" = "200" ]; then
+        log_pass "Homepage /cropper interface link answers 200"
+    else
+        log_fail "Homepage /cropper interface link answers $cropper_code (expected 200)"
+    fi
+    for needle in 'id="fileInput"' 'id="cropImage"' 'id="exportBtn"' \
+                  'name="csrf-token"'; do
+        if grep -qF "$needle" <<< "$cropper_page"; then
+            log_pass "/cropper interface markup contains: $needle"
+        else
+            log_fail "/cropper interface markup is missing: $needle"
+        fi
+    done
 }
 
 # ------------------------------------------------------------------- health
@@ -264,8 +293,24 @@ test_real_upload_via_generated_form() {
 # ------------------------------------------------------- CropperJS API + CSRF
 test_cropper_api_with_csrf() {
     echo -e "\n✂️  Testing CropperJS API endpoints with the page CSRF token..."
-    local page token
-    page="$(curl -s -m "$TIMEOUT" -b "$COOKIE_JAR" -c "$COOKIE_JAR" "$BASE_URL/cropper")"
+    local page page_code token
+    page="$(curl -s -m "$TIMEOUT" -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
+            -w $'\n%{http_code}' "$BASE_URL/cropper")"
+    page_code="${page##*$'\n'}"
+    page="${page%$'\n'*}"
+    if [ "$page_code" = "200" ]; then
+        log_pass "/cropper interface answers 200"
+    else
+        log_fail "/cropper interface answers $page_code (expected 200)"
+        return 1
+    fi
+    for needle in 'id="fileInput"' 'id="cropImage"' 'id="exportBtn"'; do
+        if grep -qF "$needle" <<< "$page"; then
+            log_pass "/cropper interface markup contains: $needle"
+        else
+            log_fail "/cropper interface markup is missing: $needle"
+        fi
+    done
     token="$(grep -o 'name="csrf-token" content="[^"]*"' <<< "$page" | head -n1 \
              | sed 's/.*content="//; s/"$//')"
     if [ -z "$token" ]; then
