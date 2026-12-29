@@ -222,7 +222,7 @@ test_real_upload_via_generated_form() {
                 | sed 's/^[Ll]ocation:[[:space:]]*//' | tr -d '\r')"
     if [ "$code" != "302" ]; then
         log_fail "Upload POST to $action returned $code (expected 302 to the uploads list)" \
-                 "$(head -c 300 "$WORKDIR/upload_body.html")"
+                 "$(grep -o 'class="message[^>]*>[^<]*' "$WORKDIR/upload_body.html" | head -n2)"
         return 1
     fi
     case "$location" in

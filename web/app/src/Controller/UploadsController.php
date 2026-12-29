@@ -136,18 +136,15 @@ class UploadsController extends AppController
             $http = new Client(['timeout' => 900]);
             $cropperServiceUrl = env('CROPPER_SERVICE_URL', 'http://cropper:5000');
             $handle = fopen($targetPath, 'r');
+            // CakePHP Http\Client form data: a file handle value is
+            // sent as a multipart file part. The Guzzle-style
+            // ['multipart' => [['name'=>...,'contents'=>...]]] shape
+            // is NOT understood here: it went out as nested fields
+            // and Flask received no file at all (upload always
+            // failed with the form re-displayed).
             $response = $http->post($cropperServiceUrl . '/process-batch', [
-                'multipart' => [
-                    [
-                        'name' => 'file',
-                        'contents' => $handle,
-                        'filename' => $filename,
-                    ],
-                    [
-                        'name' => 'mode',
-                        'contents' => $mode,
-                    ],
-                ],
+                'file' => $handle,
+                'mode' => $mode,
             ]);
             if (is_resource($handle)) {
                 fclose($handle);
@@ -277,11 +274,15 @@ class UploadsController extends AppController
         $cropperServiceUrl = env('CROPPER_SERVICE_URL', 'http://cropper:5000');
 
         try {
-            $client = new Client();
-            $response = $client->post($cropperServiceUrl . '/crop', [
-                'json' => $this->request->getData(),
-                'timeout' => 60
-            ]);
+            // Same Guzzle-shape trap as /process-batch: CakePHP
+            // needs the JSON body itself plus a Content-Type,
+            // not ['json' => ...] / ['timeout' => ...] fields.
+            $client = new Client(['timeout' => 60]);
+            $response = $client->post(
+                $cropperServiceUrl . '/crop',
+                json_encode($this->request->getData()),
+                ['headers' => ['Content-Type' => 'application/json', 'Accept' => 'application/json']]
+            );
 
             return $this->response
                 ->withStatus($response->getStatusCode())
