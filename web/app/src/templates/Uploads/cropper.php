@@ -2,6 +2,10 @@
 $this->assign('title', 'Cropper');
 ?>
 
+<?php $this->start('meta'); ?>
+<meta name="csrf-token" content="<?= h($this->request->getAttribute('csrfToken')) ?>">
+<?php $this->end(); ?>
+
 <?php $this->start('css'); ?>
 <link rel="stylesheet" href="/css/cropper.css">
 <?php $this->end(); ?>

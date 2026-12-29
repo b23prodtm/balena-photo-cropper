@@ -1,58 +1,62 @@
-# CakePHP Application Skeleton
+# Balena Photo Cropper — documentation
 
-![Build Status](https://github.com/cakephp/app/actions/workflows/ci.yml/badge.svg?branch=5.x)
-[![Total Downloads](https://img.shields.io/packagist/dt/cakephp/app.svg?style=flat-square)](https://packagist.org/packages/cakephp/app)
-[![PHPStan](https://img.shields.io/badge/PHPStan-level%208-brightgreen.svg?style=flat-square)](https://github.com/phpstan/phpstan)
+Balena Photo Cropper découpe automatiquement les photos argentiques numérisées : un scan contenant une ou plusieurs photos est analysé par le service de découpage (Python/OpenCV), chaque photo détectée est extraite en fichier séparé, et le résultat est listé dans l'application. L'ensemble tourne sur Raspberry Pi via balenaCloud, ou en local via Docker Compose.
 
-A skeleton for creating applications with [CakePHP](https://cakephp.org) 5.x.
+## Utilisation
 
-The framework source code can be found here: [cakephp/cakephp](https://github.com/cakephp/cakephp).
+### Single : une photo
 
-## Installation
+- Ouvrir [Découper un scan](/uploads/add), choisir une image JPG, PNG ou BMP contenant une photo, sélectionner le mode Single, puis lancer le découpage : le premier découpage détecté est conservé.
+- Pour recadrer à la main, ouvrir l'[interface CropperJS](/cropper) : charger l'image, ajuster le cadre, exporter le crop.
 
-1. Download [Composer](https://getcomposer.org/doc/00-intro.md) or update `composer self-update`.
-2. Run `php composer.phar create-project --prefer-dist cakephp/app [app_name]`.
+### Multi batch : plusieurs photos par page
 
-If Composer is installed globally, run
+- Ouvrir [Découper un scan](/uploads/add), choisir le scan, laisser le mode Multi batch (par défaut), puis lancer le découpage.
+- Toutes les photos détectées sur la page sont extraites, une par fichier, dans l'ordre de lecture.
+- Un PDF ou un TIFF multipage est traité page par page : toutes les photos de toutes les pages sont extraites.
 
-```bash
-composer create-project --prefer-dist cakephp/app
-```
+### Résultats et erreurs
 
-In case you want to use a custom app dir name (e.g. `/myapp/`):
+- Après un envoi réussi, la liste des fichiers est affichée sur [Mes uploads](/uploads) avec le nombre de photos extraites.
+- En cas d'échec, le détail s'affiche : type de fichier refusé avec la liste des types acceptés, taille limite dépassée, ou statut et message du service de découpage. Aucune erreur générique sans cause.
 
-```bash
-composer create-project --prefer-dist cakephp/app myapp
-```
+## Formats acceptés
 
-You can now either use your machine's webserver to view the default home page, or start
-up the built-in webserver with:
+- Images : JPG, PNG, BMP.
+- Documents multipages : PDF, TIFF.
+- L'interface CropperJS manuelle accepte les images JPG, PNG et BMP.
 
-```bash
-bin/cake server -p 8765
-```
+## Plan du site
 
-Then visit `http://localhost:8765` to see the welcome page.
+- [Accueil](/) : cette documentation et les accès rapides.
+- [Découper un scan](/uploads/add) : envoi d'un scan, modes Single et Multi batch.
+- [Interface CropperJS](/cropper) : recadrage manuel d'une image.
+- [Mes uploads](/uploads) : liste des scans envoyés et des photos extraites.
+- [Santé du service de découpage](/health) : état du service Python de découpage.
+- [Santé nginx](/nginx-health) : sonde locale du reverse-proxy.
+- Code source et déploiement : [dépôt GitHub balena-photo-cropper](https://github.com/b23prodtm/balena-photo-cropper).
 
-## Demo app
+## Routes réelles
 
-Check out the [5.x-demo branch](https://github.com/cakephp/app/tree/5.x-demo), which contains demo migrations and a seeder.
-See the [README](https://github.com/cakephp/app/blob/5.x-demo/README.md) on how to get it running.
+- GET / : page d'accueil et documentation.
+- GET et POST /uploads/add : formulaire d'envoi et traitement Single ou Multi batch.
+- GET /cropper : interface manuelle CropperJS.
+- GET /uploads : liste des fichiers envoyés et extraits.
+- POST /uploads/upload : envoi d'image de l'interface CropperJS, réponse JSON.
+- POST /uploads/save-crop : sauvegarde du crop manuel, réponse JSON.
+- POST /uploads/crop : proxy de recadrage vers le service Python.
+- GET /health : santé du service de découpage, via nginx.
+- GET /nginx-health : sonde nginx locale.
+- Ancienne adresse /cropper.php : redirigée en permanence vers /cropper, et /cropper.php suivi d'un chemin vers ce chemin canonique, par exemple l'ancien formulaire vers /uploads/add.
 
-## Update
+## Cookies
 
-Since this skeleton is a starting point for your application and various files
-would have been modified as per your needs, there isn't a way to provide
-automated upgrades, so you have to do any updates manually.
+- Le bandeau CookieConsent propose Tout refuser, Personnaliser et Tout accepter au même niveau, et le lien Gérer mes cookies en bas de page permet de changer d'avis à tout moment.
+- La bibliothèque CropperJS chargée depuis un CDN reste bloquée tant que la catégorie Contenu externe n'est pas acceptée ; le découpage Single et Multi batch fonctionne sans elle.
 
-## Configuration
+## Changelog des correctifs récents
 
-Read and edit the environment specific `config/app_local.php` and set up the
-`'Datasources'` and any other configuration relevant for your application.
-Other environment agnostic settings can be changed in `config/app.php`.
-
-## Layout
-
-The app skeleton uses [Milligram](https://milligram.io/) (v1.3) minimalist CSS
-framework by default. You can, however, replace it with any other library or
-custom styles.
+- Non publié : liens et action de formulaire canoniques sans préfixe index.php, redirection propre de l'ancienne adresse cropper.php, jeton CSRF transmis par l'interface CropperJS, documentation d'accueil photo-cropper remplaçant celle du squelette CakePHP, test d'intégration suivant les liens de la page d'accueil avec envoi réel d'un scan synthétique.
+- 1.3.0 : bandeau CookieConsent 3.3.1 auto-hébergé avec refus et personnalisation, connecteur cloudflared pour le tunnel Cloudflare, déploiement validé sur la fleet ACrop-ARMHF et domaine public en HTTPS.
+- 1.2.1 : erreurs d'envoi détaillées, découpage Multi batch de plusieurs photos par page et des PDF/TIFF multipages, modes Single et Multi batch sur la page d'accueil.
+- Correctifs de déploiement balena : secrets en variables du tableau de bord balenaCloud, compose racine lisible tel quel par le bouton de déploiement, DEBUG désactivé en production, DebugKit optionnel.

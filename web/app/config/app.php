@@ -56,7 +56,7 @@ return [
         'namespace' => 'App',
         'encoding' => env('APP_ENCODING', 'UTF-8'),
         'base' => false,
-        'baseUrl' => env('SCRIPT_NAME'),
+        'baseUrl' => false, // nginx rewrites to index.php: generated URLs stay canonical (/uploads/add, not /index.php/uploads/add)
         'dir' => 'app',
         'webroot' => defined('WEBROOT_DIR') ? WEBROOT_DIR : 'webroot',
         'wwwRoot' => defined('WWW_ROOT') ? WWW_ROOT : dirname(__DIR__) . DIRECTORY_SEPARATOR . 'webroot' . DIRECTORY_SEPARATOR,

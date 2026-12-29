@@ -1,5 +1,12 @@
 let cropper = null;
 
+// CsrfProtectionMiddleware is active: every POST must carry the token
+// the /cropper page exposes in its csrf-token meta tag.
+function csrfHeaders() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? {'X-CSRF-Token': meta.content} : {};
+}
+
 const fileInput = document.getElementById('fileInput');
 const image = document.getElementById('cropImage');
 const pagesContainer = document.getElementById('pages');
@@ -70,6 +77,7 @@ async function handleFileUpload(file) {
     try {
         const response = await fetch('/uploads/upload', {
             method: 'POST',
+            headers: csrfHeaders(),
             body: formData
         });
 
@@ -160,6 +168,7 @@ exportBtn.addEventListener('click', async () => {
         try {
             const response = await fetch('/uploads/save-crop', {
                 method: 'POST',
+            headers: csrfHeaders(),
                 body: formData
             });
 
