@@ -188,7 +188,7 @@ $this->assign('title', 'Accueil');
 
     <div class="nav-buttons">
         <?= $this->Html->link('📷 Aller au Cropper', ['controller' => 'Uploads', 'action' => 'add'], ['class' => 'primary'])?>
-        <?= $this->Html->link('📷 Interface Legacy', '/cropper.php', ['class' => 'primary'])?>
+        <?= $this->Html->link('📷 Interface CropperJS', ['controller' => 'Uploads', 'action' => 'cropper'], ['class' => 'primary'])?>
         <a href="https://github.com/b23prodtm/balena-photo-cropper" target="_blank">💻 GitHub</a>
     </div>
 </div>
