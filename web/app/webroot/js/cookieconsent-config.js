@@ -4,8 +4,10 @@
  *
  * Audit du code (main 3e877b9, 2026-12-28) :
  * - Aucun script d'analyse d'audience, aucune publicité, aucun réseau
- *   social, aucun iframe tiers, aucun localStorage/sessionStorage,
- *   aucun document.cookie applicatif.
+ *   social, aucun iframe tiers, aucun document.cookie applicatif. Depuis l'issue #49, un
+ *   historique d'uploads peut vivre en localStorage, uniquement
+ *   après accord sur la catégorie « functional » (voir history.js) :
+ *   rien avant choix ni en cas de refus, purge à la révocation.
  * - CSS et polices locales (Raleway auto-hébergée).
  * - Cookies strictement nécessaires : session PHP (messages flash,
  *   défauts CakePHP « php ») et jeton CSRF (httpOnly,
@@ -33,6 +35,12 @@
  */
 (function (global) {
     'use strict';
+
+    function initHistory() {
+        if (global.PhotoCropperHistory) {
+            global.PhotoCropperHistory.initPage();
+        }
+    }
 
     function reloadIfExternalChanged(changedCategories) {
         if (changedCategories && changedCategories.indexOf('external') !== -1 &&
@@ -73,13 +81,35 @@
                 enabled: true,
                 readOnly: true
             },
+            functional: {
+                enabled: false,
+                readOnly: false
+            },
             external: {
                 enabled: false,
                 readOnly: false
             }
         },
+        onFirstConsent: function () {
+            initHistory();
+        },
+        onConsent: function () {
+            initHistory();
+        },
         onChange: function (param) {
-            reloadIfExternalChanged(param && param.changedCategories);
+            var changed = (param && param.changedCategories) || [];
+            if (changed.indexOf('functional') !== -1 && global.PhotoCropperHistory) {
+                if (global.PhotoCropperHistory.consentAccepted()) {
+                    initHistory();
+                } else {
+                    // Révocation : purge immédiate, puis réaffichage.
+                    global.PhotoCropperHistory.purge();
+                    global.PhotoCropperHistory.render(
+                        typeof document !== 'undefined' &&
+                        document.getElementById('historyList'));
+                }
+            }
+            reloadIfExternalChanged(changed);
         },
         language: {
             default: 'fr',
@@ -89,7 +119,7 @@
                         title: 'Nous utilisons des cookies',
                         description: 'Nous utilisons des cookies strictement nécessaires au fonctionnement du site ' +
                             '(session et jeton de sécurité CSRF). ' +
-                            'Avec votre accord, la page du cropper interactif charge aussi la bibliothèque CropperJS depuis le CDN cdnjs. ' +
+                            'Avec votre accord, un historique de vos uploads peut être conservé dans ce navigateur (catégorie fonctionnelle), et la page du cropper interactif charge la bibliothèque CropperJS depuis le CDN cdnjs. ' +
                             'Aucun contenu tiers n\'est chargé avant votre choix. ' +
                             'Votre choix est conservé 6 mois et modifiable à tout moment via le lien « Gérer mes cookies ».',
                         acceptAllBtn: 'Tout accepter',
@@ -115,6 +145,13 @@
                                     'session, jeton de sécurité CSRF (httpOnly) et cookie mémorisant votre choix de consentement (6 mois). ' +
                                     'Aucun cookie d\'analyse d\'audience, de publicité ou de réseau social n\'est utilisé sur ce site.',
                                 linkedCategory: 'necessary'
+                            },
+                            {
+                                title: 'Historique fonctionnel (ce navigateur)',
+                                description: 'Si vous acceptez, la liste de vos uploads est conservée dans le stockage local (localStorage) de ce navigateur, pour ne lister sur « Mes uploads » que vos propres fichiers. ' +
+                                    'Ce n’est pas un compte serveur : rien n’est partagé entre navigateurs ou appareils. Sans votre accord, aucun historique n’est créé ni lu, et si vous retirez votre accord, l’historique est purgé immédiatement. ' +
+                                    'Les fichiers déjà envoyés restent sur le serveur ; cette catégorie ne les supprime pas.',
+                                linkedCategory: 'functional'
                             },
                             {
                                 title: 'Contenu externe (CropperJS via cdnjs)',

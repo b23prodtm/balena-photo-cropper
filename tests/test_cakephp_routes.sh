@@ -58,7 +58,7 @@ test_homepage_content_and_links() {
                   "JPG" "PNG" "BMP" "PDF" "TIFF" \
                   "Plan du site" "/uploads/add" "/cropper" "/uploads" \
                   "Interface CropperJS" 'href="/cropper"' \
-                  "Changelog" "1.3.0" "CookieConsent"; do
+                  "Changelog" "1.3.1" "CookieConsent" "Historique fonctionnel"; do
         if grep -qF "$needle" <<< "$homepage"; then
             log_pass "Homepage documentation mentions: $needle"
         else
@@ -283,6 +283,11 @@ test_real_upload_via_generated_form() {
         return 1
     fi
     log_pass "Upload result lists crop file: $crop_name"
+    if grep -q 'id="pendingHistory"' <<< "$result_html" && grep -q 'id="historyList"' <<< "$result_html"; then
+        log_pass "Upload result hands files to the consented browser history"
+    else
+        log_fail "Upload result lacks pendingHistory/historyList markers"
+    fi
     local crop_code
     crop_code="$(http_code "$BASE_URL/uploads/$crop_name" -b "$COOKIE_JAR")"
     [ "$crop_code" = "200" ] \
@@ -358,6 +363,22 @@ test_cropper_api_with_csrf() {
     fi
 }
 
+test_history_consent() {
+    echo -e "\n🍪 Testing browser-history consent rules..."
+    if command -v node >/dev/null 2>&1 && node "$(dirname "$0")/test_history_consent.js"; then
+        log_pass "History consent tests pass (refusal, acceptance, revocation purge)"
+    else
+        log_fail "History consent tests failed or node is unavailable"
+    fi
+    local uploads_page
+    uploads_page="$(curl -s -m "$TIMEOUT" -b "$COOKIE_JAR" "$BASE_URL/uploads")"
+    if grep -q 'id="historyList"' <<< "$uploads_page" && grep -q '/js/history.js' <<< "$uploads_page"; then
+        log_pass "/uploads renders the consented browser history, not a server listing"
+    else
+        log_fail "/uploads lacks historyList/history.js markers"
+    fi
+}
+
 main() {
     echo "=========================================="
     echo "🧪 CAKEPHP WEB TEST SUITE"
@@ -369,6 +390,7 @@ main() {
     test_legacy_redirects
     test_real_upload_via_generated_form
     test_cropper_api_with_csrf
+    test_history_consent
 
     echo ""
     echo "=========================================="

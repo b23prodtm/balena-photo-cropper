@@ -1,18 +1,18 @@
 <?php
-$this->assign('title', 'Mes scans');
+$this->assign('title', 'Mes uploads');
 ?>
-<h1>Scans traités</h1>
-
-<?php if (empty($files)): ?>
-    <p>Aucun scan pour le moment.</p>
-    <?= $this->Html->link('Uploader un scan', ['action' => 'add'], ['class' => 'button']) ?>
-<?php else: ?>
-    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem;">
-        <?php foreach ($files as $file): ?>
-            <div style="border: 1px solid #ddd; border-radius: 8px; padding: 1rem;">
-                <img src="/uploads/<?= h($file) ?>" style="width: 100%; height: 150px; object-fit: cover; border-radius: 4px;">
-                <p style="margin-top: 0.5rem; font-size: 0.9rem; word-break: break-all;"><?= h($file) ?></p>
-            </div>
-        <?php endforeach; ?>
-    </div>
+<h1>Mes uploads</h1>
+<p>
+    Historique de <strong>ce navigateur</strong> uniquement, conservé en
+    stockage local si vous avez accepté la catégorie « Historique
+    fonctionnel » dans « Gérer mes cookies ». Ce n’est pas un compte
+    serveur : sans cet accord, aucun historique n’est conservé, et le
+    retrait de l’accord le purge immédiatement.
+</p>
+<?php if (!empty($pendingHistory)): ?>
+<script type="application/json" id="pendingHistory"><?= json_encode($pendingHistory, JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <?php endif; ?>
+<div id="historyList"><p>Chargement de l’historique…</p></div>
+<p style="margin-top: 1rem;">
+    <?= $this->Html->link('Uploader un scan', ['action' => 'add'], ['class' => 'button']) ?>
+</p>

@@ -93,6 +93,7 @@ $cakeDescription = 'Balena Photo Cropper';
         <p style="margin-top: 0.5rem; font-size: 0.9rem;"><a href="#" class="cookie-manage-link" data-cc="show-preferencesModal">Gérer mes cookies</a></p>
     </footer>
     <script src="/vendor/cookieconsent-3.3.1/cookieconsent.umd.js"></script>
+    <script src="/js/history.js"></script>
     <script src="/js/cookieconsent-config.js"></script>
 </body>
 </html>

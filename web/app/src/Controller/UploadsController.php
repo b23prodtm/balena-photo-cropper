@@ -179,6 +179,14 @@ class UploadsController extends AppController
             }
             $this->Flash->success(__('Traitement terminé ({0}) : {1} photo(s) extraite(s) : {2}',
                 $mode, count($saved), implode(', ', $saved)));
+            // Hand the just-created files to the history page through
+            // the session (not the URL). history.js records them in
+            // localStorage only if the functional consent category
+            // was accepted; otherwise they are simply discarded.
+            $this->request->getSession()->write('pendingHistory', [
+                'urls' => array_map(fn($name) => '/uploads/' . $name, $saved),
+                'source' => $mode,
+            ]);
             return $this->redirect(['action' => 'index']);
         } catch (\Throwable $e) {
             $this->log('Cropper service call failed: ' . $e->getMessage(), 'error');
@@ -296,26 +304,19 @@ class UploadsController extends AppController
     }
 
     /**
-     * Liste des uploads - GET /uploads
+     * Historique des uploads de ce navigateur - GET /uploads
+     *
+     * No server-side listing: the page only renders the visitor's
+     * own history from localStorage, recorded after functional
+     * consent (issue #49). Listing every file in WWW_ROOT/uploads
+     * showed other visitors' scans; old public files are not purged
+     * by this, they are simply no longer listed here.
      */
     public function index()
     {
-        $uploadsDir = WWW_ROOT . 'uploads' . DS;
-        $files = [];
-        if (is_dir($uploadsDir)) {
-            // Do not use glob(..., GLOB_BRACE): that constant does not
-            // exist on Alpine/musl PHP builds (the web image), and
-            // referencing it is a fatal Error there, so /uploads
-            // answered 500 before the template ever rendered.
-            foreach (scandir($uploadsDir) ?: [] as $file) {
-                $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-                if (is_file($uploadsDir . $file)
-                    && in_array($ext, self::SUPPORTED_EXTENSIONS, true)) {
-                    $files[] = $file;
-                }
-            }
-            sort($files, SORT_NATURAL | SORT_FLAG_CASE);
-        }
-        $this->set('files', $files);
+        $session = $this->request->getSession();
+        $pending = $session->read('pendingHistory');
+        $session->delete('pendingHistory');
+        $this->set('pendingHistory', is_array($pending) ? $pending : null);
     }
 }

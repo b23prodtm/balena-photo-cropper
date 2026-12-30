@@ -204,11 +204,17 @@ The site uses [CookieConsent v3.3.1](https://github.com/orestbida/cookieconsent)
 `web/app/webroot/js/cookieconsent-config.js` with French texts.
 
 Audit of the code (main `3e877b9`): no audience analytics, no advertising,
-no social network, no third-party iframe, no `localStorage`/`sessionStorage`;
+no social network, no third-party iframe; since issue #49 an upload
+history may live in `localStorage`, only after functional consent
+(nothing before choice or on refusal, purged on revocation);
 CSS and fonts are local. Categories therefore mirror reality only:
 
 - **Strictly necessary** (locked, cannot be disabled): PHP session,
   CSRF token cookie (`httpOnly`), and the `cc_cookie` consent cookie.
+- **Functional history** (off by default): the visitor's own upload
+  history in this browser's `localStorage`, shown on `/uploads` instead
+  of a server listing of every file. No server account, no sharing
+  between browsers; old public scans on the server are not purged.
 - **External content** (off by default, blocked before consent): CropperJS
   1.6.2 (CSS + JS) from cdnjs (`cdnjs.cloudflare.com`), used only by the
   interactive cropper page (`/cropper`), together with the local

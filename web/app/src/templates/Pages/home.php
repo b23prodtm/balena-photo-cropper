@@ -237,6 +237,7 @@ $this->assign('title', 'Accueil');
 </details>
 <footer><p><a href="#" class="cookie-manage-link" data-cc="show-preferencesModal">Gérer mes cookies</a></p></footer>
     <script src="/vendor/cookieconsent-3.3.1/cookieconsent.umd.js"></script>
+    <script src="/js/history.js"></script>
     <script src="/js/cookieconsent-config.js"></script>
 </body>
 </html>
