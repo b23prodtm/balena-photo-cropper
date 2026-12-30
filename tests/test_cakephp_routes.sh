@@ -372,7 +372,7 @@ test_history_consent() {
     fi
     local uploads_page
     uploads_page="$(curl -s -m "$TIMEOUT" -b "$COOKIE_JAR" "$BASE_URL/uploads")"
-    if grep -q 'id="historyList"' <<< "$uploads_page" && grep -q '/js/history.js' <<< "$uploads_page"; then
+    if grep -q 'id="historyList"' <<< "$uploads_page" && grep -q '/js/history.js?v=1.3.1' <<< "$uploads_page"; then
         log_pass "/uploads renders the consented browser history, not a server listing"
     else
         log_fail "/uploads lacks historyList/history.js markers"

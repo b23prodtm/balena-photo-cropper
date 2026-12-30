@@ -32,8 +32,8 @@ $this->assign('title', 'Accueil');
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
     <?= $this->fetch('script') ?>
-    <link rel="stylesheet" href="/vendor/cookieconsent-3.3.1/cookieconsent.css">
-    <link rel="stylesheet" href="/css/cookieconsent-site.css">
+    <link rel="stylesheet" href="/vendor/cookieconsent-3.3.1/cookieconsent.css?v=1.3.1">
+    <link rel="stylesheet" href="/css/cookieconsent-site.css?v=1.3.1">
 </head>
 <body>
 <style>
@@ -236,8 +236,8 @@ $this->assign('title', 'Accueil');
     </article>
 </details>
 <footer><p><a href="#" class="cookie-manage-link" data-cc="show-preferencesModal">Gérer mes cookies</a></p></footer>
-    <script src="/vendor/cookieconsent-3.3.1/cookieconsent.umd.js"></script>
-    <script src="/js/history.js"></script>
-    <script src="/js/cookieconsent-config.js"></script>
+    <script src="/vendor/cookieconsent-3.3.1/cookieconsent.umd.js?v=1.3.1"></script>
+    <script src="/js/history.js?v=1.3.1"></script>
+    <script src="/js/cookieconsent-config.js?v=1.3.1"></script>
 </body>
 </html>
