@@ -88,6 +88,9 @@ async function handleFileUpload(file) {
             return;
         }
 
+        if (window.PhotoCropperHistory) {
+            window.PhotoCropperHistory.record(data.pages, 'cropper-upload');
+        }
         renderPages(data.pages);
 
         if (data.pages.length > 0) {
@@ -175,6 +178,9 @@ exportBtn.addEventListener('click', async () => {
             const result = await readJson(response);
 
             if (result.success) {
+                if (window.PhotoCropperHistory) {
+                    window.PhotoCropperHistory.record([result.file], 'cropper-export');
+                }
                 window.open(result.file, '_blank');
             } else {
                 alert('Échec de la sauvegarde du crop : ' + errorText(result, response));

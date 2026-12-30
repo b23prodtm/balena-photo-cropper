@@ -65,7 +65,7 @@ class PagesController extends AppController
             $projectInfo = [
                 'name' => 'Balena Photo Cropper',
                 'description' => 'Scanne, découpe et restaure tes photos argentiques avec IA',
-                'version' => '1.3.0',
+                'version' => '1.3.1',
                 'features' => [
                     'Détection auto des photos',
                     'Crop manuel CropperJS',
