@@ -7,7 +7,7 @@ $this->assign('title', 'Cropper');
 <?php $this->end(); ?>
 
 <?php $this->start('css'); ?>
-<link rel="stylesheet" href="/css/cropper.css">
+<link rel="stylesheet" href="/css/cropper.css?v=1.3.1">
 <?php $this->end(); ?>
 
 <div class="cropper-blocked" id="cropperBlocked">
@@ -53,4 +53,4 @@ $this->assign('title', 'Cropper');
     if (blocked) { blocked.remove(); }
 </script>
 <script type="text/plain" data-category="external" data-src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
-<script type="text/plain" data-category="external" data-src="/js/app.js"></script>
+<script type="text/plain" data-category="external" data-src="/js/app.js?v=1.3.1"></script>
